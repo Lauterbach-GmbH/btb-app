@@ -45,6 +45,11 @@ const PL={
 '✓ Automatisches Senden ans Büro ist eingerichtet.':'✓ Automatyczne wysyłanie do biura jest ustawione.',
 'Automatisches Senden ist noch nicht eingerichtet (Einrichtungs-Link vom Büro öffnen).':'Automatyczne wysyłanie nie jest jeszcze ustawione (otwórz link z biura).',
 'Ja':'Tak','OK':'OK',
+'Mein Plan':'Mój plan','Nächste Tage':'Następne dni','Ich bin (dann steht der Plan vom Büro schon drin)':'Jestem (wtedy plan z biura jest już wpisany)',
+'– bitte wählen –':'– proszę wybrać –','Karte':'Mapa','Wartung':'Serwis okresowy','Service':'Serwis','frei':'wolne',
+'Urlaub':'Urlop','Krank':'Chorobowe','Berufsschule':'Szkoła zawodowa','Überstundenabbau':'Odbiór nadgodzin','Sonstiges':'Inne',
+'So':'Nd','Mo':'Pn','Di':'Wt','Mi':'Śr','Do':'Cz','Fr':'Pt','Sa':'Sb',
+'Für {0} ist nichts geplant – bitte Baustelle selbst wählen.':'Na {0} nic nie zaplanowano – proszę samemu wybrać budowę.',
 // mit Platzhaltern
 'Das Datum ist der {0}, nicht heute. Trotzdem so senden?':'Data to {0}, a nie dzisiaj. Wysłać mimo to?',
 '{0} Bericht wartet auf Netz – geht automatisch raus':'{0} raport czeka na zasięg – wyśle się automatycznie',
@@ -58,7 +63,7 @@ window.T=(s,...a)=>{let t=lang==='pl'&&PL[s]!=null?PL[s]:s;a.forEach((v,i)=>t=t.
 const orig=new WeakMap();
 function walk(root){
   const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
-  while(n=tw.nextNode()){if(n.parentElement.closest('script,style,#projektTxt,#draftInfo,#outboxInfo,#sendFile,#micLive,#pListe,#verlaufListe,#msgText,datalist'))continue;
+  while(n=tw.nextNode()){if(n.parentElement.closest('script,style,#projektTxt,#draftInfo,#planHeute,#planWoche,#planWer,#sWer,#outboxInfo,#sendFile,#micLive,#pListe,#verlaufListe,#msgText,datalist'))continue;
     if(!orig.has(n))orig.set(n,n.nodeValue);const o=orig.get(n),k=o.trim();if(!k)continue;
     const t=lang==='pl'&&PL[k]!=null?PL[k]:k;n.nodeValue=o.replace(k,t);}
   root.querySelectorAll('[placeholder],[aria-label]').forEach(el=>{

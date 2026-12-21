@@ -1,7 +1,9 @@
 {
   "port": 8787,
   "key": "HIER-LANGEN-ZUFALLSSCHLUESSEL-EINTRAGEN",
+  "bueroPasswort": "HIER-PASSWORT-FUERS-BUERO-EINTRAGEN",
   "eingang": "C:\\Users\\claude\\Lauterbach GmbH\\10. Büro - Dokumente\\BTB-Eingang",
+  "plan": "C:\\Users\\claude\\Lauterbach GmbH\\10. Büro - Dokumente\\Planung\\plan.json",
   "projekte": "projekte.json",
   "maxMB": 40,
   "origins": ["https://lauterbach-gmbh.github.io"]

@@ -90,3 +90,16 @@ dialog.full{width:min(620px,calc(100vw - 16px));height:calc(100vh - 40px)}
 .status.wait{background:#fff4d6;color:#7a5400}
 .status.err{background:#fde8e9;color:#9b1218}
 .icon-btn.lang{font-size:15px;font-weight:700;color:var(--blau);width:46px}
+
+/* Mein Plan */
+.plancard{border-left:5px solid var(--blau)}
+.plancard .ph{font-size:16px;font-weight:700;color:#222}
+.plancard .ph.abw{color:var(--text);font-style:italic}
+.plancard .pa{font-size:14px;color:var(--text);margin:2px 0}
+.plancard .pn{background:#fff8e1;border-radius:6px;padding:6px 8px;margin:6px 0;font-size:14px}
+.plancard .pt{display:inline-block;font-size:12px;font-weight:700;color:#fff;background:var(--blau);border-radius:4px;padding:1px 6px;margin-right:6px;vertical-align:2px}
+.plancard .pt.wartung{background:#2e7d4f}.plancard .pt.service{background:#d9822b}.plancard .pt.abw{background:#9aa0a8}
+.plancard details{margin-top:8px}.plancard summary{color:var(--blau);font-weight:600;cursor:pointer}
+.plancard .pw{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
+.plancard .pw b{min-width:64px;color:var(--blau)}
+.plancard a{color:var(--blau)}

@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Baustellenplanung – Lauterbach</title>
+<link rel="icon" href="../icon-192.png">
+<link rel="stylesheet" href="plan.css">
+</head>
+<body>
+<header class="top">
+  <img src="../logo.png" alt="Lauterbach GmbH" class="logo">
+  <h1>Baustellenplanung</h1>
+  <nav id="tabs">
+    <button type="button" data-view="woche" class="on">Wochenplan</button>
+    <button type="button" data-view="projekte">Bauablaufpläne</button>
+    <button type="button" data-view="wartung">Wartung</button>
+    <button type="button" data-view="service">Service</button>
+    <button type="button" data-view="trupps">Trupps</button>
+  </nav>
+  <span id="modus" class="modus"></span>
+</header>
+
+<main>
+  <!-- Wochenplan -->
+  <section id="v-woche" class="view">
+    <div class="bar">
+      <button type="button" id="wPrev" title="Woche zurück">◀</button>
+      <h2 id="wTitel"></h2>
+      <button type="button" id="wNext" title="Woche vor">▶</button>
+      <button type="button" id="wHeute" class="ghost">Diese Woche</button>
+      <label class="chk"><input type="checkbox" id="wSa"> Samstag</label>
+      <span class="spacer"></span>
+      <button type="button" id="wVorschlag" class="primary" title="Trupps laut Bauablaufplan in freie Tage eintragen">Vorschlag aus Bauablaufplänen</button>
+      <button type="button" id="wDruck" class="ghost">Drucken</button>
+    </div>
+    <div id="wHinweise"></div>
+    <div class="woche">
+      <div class="gridwrap"><table id="wGrid" class="plan"></table></div>
+      <aside id="stapel"></aside>
+    </div>
+    <p class="muted small hilfe">Ziehen: Eintrag aus „Noch einzuplanen“ auf einen Tag ziehen. Verschieben: Eintrag ziehen, mit Strg kopieren. Klick auf einen leeren Tag legt einen Einsatz an, Klick auf einen Eintrag öffnet ihn.</p>
+  </section>
+
+  <!-- Bauablaufpläne -->
+  <section id="v-projekte" class="view" hidden>
+    <div class="split">
+      <div class="liste">
+        <div class="bar"><h2>Projekte</h2><span class="spacer"></span><button type="button" id="pNeu" class="primary">+ Projekt</button></div>
+        <div id="pListe"></div>
+      </div>
+      <div id="pDetail" class="detail"></div>
+    </div>
+  </section>
+
+  <!-- Wartung -->
+  <section id="v-wartung" class="view" hidden>
+    <div class="bar">
+      <h2>Wartungen</h2>
+      <div id="wtFilter" class="seg"></div>
+      <input id="wtSuche" type="search" placeholder="Suchen: Kunde, Ort …">
+      <span class="spacer"></span>
+      <button type="button" id="wtNeu" class="primary">+ Wartung</button>
+    </div>
+    <div class="tablewrap"><table id="wtTab" class="list"></table></div>
+  </section>
+
+  <!-- Service -->
+  <section id="v-service" class="view" hidden>
+    <div class="split">
+      <form id="svForm" class="card" autocomplete="off">
+        <h2>Service-Einsatz aufnehmen</h2>
+        <label>Kunde / Objekt<input name="kunde" required placeholder="z. B. Musterkunde Markt"></label>
+        <label>Ort / Adresse<input name="ort" required placeholder="Straße, Ort"></label>
+        <div class="row2">
+          <label>Ansprechpartner<input name="kontakt"></label>
+          <label>Telefon<input name="tel" type="tel"></label>
+        </div>
+        <label>Was ist los?<textarea name="problem" rows="4" required placeholder="z. B. Lüftungsanlage Störung Filter, Heizung kalt …"></textarea></label>
+        <div class="row2">
+          <label>Dringlichkeit
+            <select name="prio"><option value="1">Notfall – heute</option><option value="2">Diese Woche</option><option value="3" selected>Normal</option></select>
+          </label>
+          <label>Aufgenommen von<input name="von" list="buerolist" required></label>
+        </div>
+        <label>Projekt / Wartungsvertrag (falls bekannt)<input name="bezug" placeholder="z. B. 2616 oder Wartungsvertrag"></label>
+        <button type="submit" class="primary">Aufnehmen</button>
+        <p class="muted small">Der Einsatz erscheint sofort im Wochenplan unter „Noch einzuplanen“.</p>
+      </form>
+      <div class="detail">
+        <div class="bar"><h2>Service-Einsätze</h2><span class="spacer"></span><label class="chk"><input type="checkbox" id="svAlle"> erledigte zeigen</label></div>
+        <div id="svListe"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Trupps / Monteure -->
+  <section id="v-trupps" class="view" hidden>
+    <div class="bar"><h2>Monteure und Kolonnen</h2><span class="spacer"></span><button type="button" id="rNeu" class="primary">+ Eintrag</button></div>
+    <div class="tablewrap"><table id="rTab" class="list"></table></div>
+    <p class="muted small">„Mann“ ist die übliche Stärke der Kolonne; im Wochenplan kann sie je Tag geändert werden. „Gewerk“ steuert, welche Phasen eines Bauablaufplans der Trupp abdeckt.</p>
+    <div id="datenInfo" class="muted small"></div>
+  </section>
+</main>
+
+<datalist id="buerolist"></datalist>
+<datalist id="projektlist"></datalist>
+
+<dialog id="dlgE">
+  <form method="dialog" id="eForm">
+    <h2 id="eTitel">Einsatz</h2>
+    <div class="row2">
+      <label>Wer<select name="res"></select></label>
+      <label>Art
+        <select name="art"><option value="bau">Baustelle</option><option value="wartung">Wartung</option><option value="service">Service</option><option value="abw">Abwesend</option></select>
+      </label>
+    </div>
+    <label>Was<select name="ref"></select></label>
+    <div class="row2">
+      <label>von<input type="date" name="datum" required></label>
+      <label id="eBisL">bis (nur Arbeitstage)<input type="date" name="bis"></label>
+    </div>
+    <div class="row2">
+      <label id="eMannL">Mann<input type="number" name="mann" min="1" max="40" value="1"></label>
+      <label>Notiz für den Monteur<input name="notiz" placeholder="z. B. Kran 7 Uhr, Schlüssel bei Bauleitung"></label>
+    </div>
+    <div class="btns">
+      <button type="button" id="eDel" class="danger">Löschen</button>
+      <span class="spacer"></span>
+      <button type="button" class="ghost" data-close>Abbrechen</button>
+      <button type="submit" class="primary" value="ok">Speichern</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog id="dlgMsg"><p id="msgText"></p><div class="btns" id="msgBtns"></div></dialog>
+<div id="toast" hidden></div>
+
+<script src="demo.js"></script>
+<script src="plan.js"></script>
+</body>
+</html>

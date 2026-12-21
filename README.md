@@ -46,3 +46,15 @@ werden nicht doppelt abgelegt, alles wird in `empfang.log` protokolliert. Schlü
 
 Änderungen an der App: ins Archiv hochladen, GitHub Pages veröffentlicht automatisch. Die Handys holen sich die
 neue Fassung beim nächsten Öffnen mit Netz.
+
+## Baustellenplanung (Plantafel fürs Büro)
+
+Ordner `buero/`. Drei Ebenen:
+
+1. **Bauablaufplan je Projekt**: Phasen mit Zeitraum, Gewerk, Stärke und festem Trupp, dazu feste Termine aus dem GU-Plan. Claude erstellt den Entwurf aus GU-Bauzeitenplan und Kalkulation, das Büro prüft ihn („Entwurf“ → „Alles geprüft“).
+2. **Wochenplan**: Monteure und Kolonnen × Tage. „Vorschlag aus Bauablaufplänen“ trägt die festen Trupps in freie Tage ein, alles andere wird von Hand ergänzt (ziehen oder klicken). Hinweise: doppelt verplant, Feiertag (RLP), Bedarf laut Plan nicht gedeckt.
+3. **Wartung und Service**: Fällige Wartungen und offene Service-Einsätze stehen rechts unter „Noch einzuplanen“. Service nimmt jeder im Büro direkt auf (Telefon).
+
+Die Monteur-App zeigt unter „Mein Plan“ den Tag und die nächsten zwei Wochen und belegt die Baustelle im Bericht vor („Ich bin …“ in den Einstellungen).
+
+**Betrieb:** Der BTB-Empfang liefert die Plantafel unter `/buero/` aus (Passwort `bueroPasswort` in `config.json`). Die Daten liegen in `plan` (JSON, OneDrive-synchronisiert), täglich eine Sicherung im Ordner `Sicherung`. Ohne Server zeigt `buero/index.html` Musterdaten zur Vorführung.

@@ -120,7 +120,7 @@ $('projektBtn').onclick=()=>{$('pSuche').value='';$('pFrei').value='';renderPick
 $('pSuche').addEventListener('input',renderPicker);
 $('pListe').addEventListener('click',e=>{const b=e.target.closest('[data-p]');if(!b)return;setProjekt(b.dataset.p,b.dataset.nr);});
 $('pFreiOk').onclick=()=>{const v=$('pFrei').value.trim();if(v){const m=v.match(/^(\d{4})\b/);setProjekt(v,m?m[1]:'');}};
-function setProjekt(p,nr){r.projekt=p;r.projektNr=nr||'';showProjekt();$('projektBtn').classList.remove('invalid');$('dlgProjekt').close();save();}
+function setProjekt(p,nr){r.projekt=p;r.projektNr=nr||'';r.ausPlan=false;showProjekt();$('projektBtn').classList.remove('invalid');$('dlgProjekt').close();save();}
 
 /* ---------- Fotos: max. 1400 px, JPEG ---------- */
 async function addFiles(files){
@@ -236,7 +236,7 @@ async function makeItem(rep){
   return{id:rep.id,dateiname:n.file,betreff:n.subject,projektNr:n.nr,projekt:rep.projekt,datum:rep.datum,
     obermonteur:rep.blName,stunden:btbStunden(rep),mitarbeiter:rep.ma.filter(m=>m.name).map(m=>`${m.name} (${m.std})`).join(', '),
     sonderarbeiten:rep.sonder==='ja',sonderText:rep.sonder==='ja'?rep.sonderText:'',fragen:rep.fragen,fotos:rep.fotos.length,
-    erstellt:new Date().toISOString(),pdf:await b64(blob)};
+    wer:WER(),erstellt:new Date().toISOString(),pdf:await b64(blob)};
 }
 async function outbox(){return (await DB.get('outbox'))||[]}
 let flushing=false;
@@ -319,12 +319,56 @@ $('btnPreview').onclick=()=>{
   const w=window.open(url,'_blank');if(!w){const a=document.createElement('a');a.href=url;a.download=names(r).file;a.click();}
 };
 
+/* ---------- Tagesplan vom Büro ---------- */
+let plan=ls.get('btb-plan',[]);          // [{datum,art,titel,nr,name,adresse,notiz,mann,problem,kontakt}]
+const WER=()=>ls.get('btb-wer','');
+const apiUrl=q=>{const a=API();return a?a+(a.includes('?')?'&':'?')+q:'';};
+async function loadPlan(){
+  if(!API()||!WER()){renderPlan();return;}
+  try{const res=await fetch(apiUrl('aktion=plan&wer='+encodeURIComponent(WER())),{cache:'no-store'});if(!res.ok)throw 0;
+    plan=await res.json();ls.set('btb-plan',plan);}catch(e){/* offline: letzter Stand bleibt */}
+  renderPlan();applyPlan();
+}
+const PART={bau:'Baustelle',wartung:'Wartung',service:'Service',abw:'frei'};
+function planTitel(e){return e.art==='abw'?T(e.titel):e.titel;}
+function renderPlan(){
+  const card=$('planCard');if(!WER()||!API()){card.hidden=true;return;}
+  card.hidden=false;$('planWer').textContent=ls.get('btb-wer-name','');
+  const heute=plan.filter(e=>e.datum===r.datum);
+  const maps=a=>a?` <a href="https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(a)}" target="_blank" rel="noopener">${T('Karte')}</a>`:'';
+  $('planHeute').innerHTML=heute.length?heute.map(e=>`<div class="ph ${e.art==='abw'?'abw':''}"><span class="pt ${e.art}">${T(PART[e.art]||'')}</span>${esc(planTitel(e))}</div>
+    ${e.adresse?`<div class="pa">${esc(e.adresse)}${maps(e.adresse)}</div>`:''}
+    ${e.problem?`<div class="pa">${esc(e.problem)}</div>`:''}${e.kontakt?`<div class="pa">☎ ${esc(e.kontakt)}</div>`:''}
+    ${e.notiz?`<div class="pn">${esc(e.notiz)}</div>`:''}`).join('')
+    :`<p class="muted">${T('Für {0} ist nichts geplant – bitte Baustelle selbst wählen.',deDate(r.datum))}</p>`;
+  const rest=plan.filter(e=>e.datum>r.datum);
+  $('planMehr').hidden=!rest.length;
+  $('planWoche').innerHTML=rest.map(e=>`<div class="pw"><b>${wtag(e.datum)}</b><span>${esc(planTitel(e))}${e.notiz?` · <i>${esc(e.notiz)}</i>`:''}</span></div>`).join('');
+}
+function wtag(d){const x=new Date(d+'T12:00');return `${T(['So','Mo','Di','Mi','Do','Fr','Sa'][x.getDay()])} ${deDate(d).slice(0,6)}`;}
+function applyPlan(){   // leere Baustelle mit dem Plan des Tages füllen
+  if(r.projekt&&!r.ausPlan)return;                 // selbst gewählte Baustelle bleibt
+  const e=plan.find(x=>x.datum===r.datum&&x.art!=='abw');
+  if(!e){if(r.ausPlan){r.projekt='';r.projektNr='';r.ausPlan=false;showProjekt();save();}return;}
+  if(e.art==='bau'&&e.nr){r.projekt=e.name;r.projektNr=e.nr;}else{r.projekt=e.titel;r.projektNr='';}
+  r.projekt=r.projektNr?`${r.projektNr} ${r.projekt}`:r.projekt;r.ausPlan=true;
+  showProjekt();save();
+}
+async function loadWer(){
+  const sel=$('sWer');let list=ls.get('btb-ressourcen',[]);
+  if(API())try{const res=await fetch(apiUrl('aktion=ressourcen'),{cache:'no-store'});if(res.ok){list=await res.json();ls.set('btb-ressourcen',list);}}catch(e){}
+  sel.innerHTML=`<option value="">${T('– bitte wählen –')}</option>`+list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
+  sel.value=WER();sel.disabled=!list.length;
+}
+$('datum').addEventListener('change',()=>{renderPlan();applyPlan();});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')loadPlan();});
+
 /* ---------- Neuer Bericht / Kopie ---------- */
 async function newReport(copy){
   if(!copy){const ok=await msg(T('Neuen, leeren Bericht anfangen? Der aktuelle Entwurf wird verworfen.'),[[T('Abbrechen'),false],[T('Neu anfangen'),true]]);if(!ok)return;}
   const old=r;r=blank();
   if(copy){r.projekt=old.projekt;r.projektNr=old.projektNr;r.blName=old.blName;r.ma=old.ma.map(m=>({name:m.name,std:m.std}));}
-  toForm();save();window.scrollTo(0,0);
+  toForm();save();renderPlan();applyPlan();window.scrollTo(0,0);
 }
 $('mNeu').onclick=()=>{$('dlgMenu').close();newReport(false);};
 $('mKopie').onclick=async()=>{$('dlgMenu').close();const ok=await msg(T('Neuen Bericht mit gleicher Baustelle und gleichem Team anfangen (Datum heute, ohne Fotos und Unterschriften)?'),[[T('Abbrechen'),false],[T('Ja'),true]]);if(ok)newReport(true);};
@@ -347,17 +391,19 @@ $('verlaufListe').addEventListener('click',async e=>{
 
 /* ---------- Einstellungen ---------- */
 $('mSettings').onclick=()=>{$('dlgMenu').close();$('sMail').value=settings.mail;$('sProjekte').value=settings.projekte;
-  $('sApiInfo').textContent=T(API()?'✓ Automatisches Senden ans Büro ist eingerichtet.':'Automatisches Senden ist noch nicht eingerichtet (Einrichtungs-Link vom Büro öffnen).');$('dlgSettings').showModal();};
-$('sSave').onclick=()=>{settings={mail:$('sMail').value.trim()||'info@lauterbach-im.de',projekte:$('sProjekte').value};ls.set('btb-settings',settings);$('dlgSettings').close();};
+  $('sApiInfo').textContent=T(API()?'✓ Automatisches Senden ans Büro ist eingerichtet.':'Automatisches Senden ist noch nicht eingerichtet (Einrichtungs-Link vom Büro öffnen).');loadWer();$('dlgSettings').showModal();};
+$('sSave').onclick=()=>{settings={mail:$('sMail').value.trim()||'info@lauterbach-im.de',projekte:$('sProjekte').value};ls.set('btb-settings',settings);
+  const w=$('sWer');if(w.value!==WER()){ls.set('btb-wer',w.value);ls.set('btb-wer-name',w.value?w.options[w.selectedIndex].text:'');plan=[];ls.set('btb-plan',[]);loadPlan();}
+  $('dlgSettings').close();};
 
 /* ---------- Start ---------- */
 (async()=>{
   await DB.open();
   const d=await DB.get('draft');if(d&&d.id)r=Object.assign(blank(),d);
   if(r.datum!==today()&&!r.ma.some(m=>m.name||m.std)&&!r.fotos.length)r.datum=today();
-  btbApplyLang();toForm();loadProjekte();flush();
+  btbApplyLang();toForm();loadProjekte();flush();renderPlan();loadPlan();
   $('btnLang').onclick=()=>btbSetLang(btbLang()==='pl'?'de':'pl');
-  addEventListener('btb-lang',()=>{renderMa();renderMat();renderFotos();showProjekt();updateInfo();updateSum();});
+  addEventListener('btb-lang',()=>{renderPlan();renderMa();renderMat();renderFotos();showProjekt();updateInfo();updateSum();});
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
 }

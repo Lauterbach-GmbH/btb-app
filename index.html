@@ -27,6 +27,11 @@
 </header>
 
 <main id="form">
+  <section class="card plancard" id="planCard" hidden>
+    <h2>Mein Plan <span class="muted small" id="planWer"></span></h2>
+    <div id="planHeute"></div>
+    <details id="planMehr"><summary>Nächste Tage</summary><div id="planWoche"></div></details>
+  </section>
   <section class="card">
     <h2>Baustelle</h2>
     <label for="projektBtn">Baustelle</label>
@@ -109,6 +114,8 @@
 <dialog id="dlgSettings">
   <h2>Einstellungen</h2>
   <p class="muted small" id="sApiInfo"></p>
+  <label for="sWer">Ich bin (dann steht der Plan vom Büro schon drin)</label>
+  <select id="sWer"><option value="">– bitte wählen –</option></select>
   <label for="sMail">Büro-Adresse (nur falls automatisches Senden nicht eingerichtet ist)</label>
   <input id="sMail" type="email" placeholder="info@lauterbach-im.de">
   <label for="sProjekte">Zusätzliche Baustellen (eine pro Zeile, z. B. „2601 Musterbaustelle Musterstadt“)</label>
