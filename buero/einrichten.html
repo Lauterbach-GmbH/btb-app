@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Einrichten – Baustellenplanung</title>
+<link rel="stylesheet" href="plan.css">
+<style>
+  main{max-width:820px;margin:24px auto;padding:0 16px}
+  label{display:block;margin:14px 0 4px;font-weight:600}
+  input{width:100%;box-sizing:border-box}
+  .hint{font-size:13px;color:#555;margin:2px 0 0}
+  .out{margin-top:22px;padding:14px;border:1px solid #c9d1dc;border-radius:8px;background:#f7f9fc}
+  .out textarea{width:100%;box-sizing:border-box;height:70px;font:12px monospace}
+  .out h3{margin:4px 0 6px}
+</style>
+</head>
+<body>
+<header class="top"><b>Baustellenplanung – Einrichten</b></header>
+<main>
+<p>Diese Seite rechnet nur im Browser. Es wird nichts gespeichert oder verschickt. Die Links enthalten den Zugang – nur an die Richtigen weitergeben.</p>
+
+<h2>1. Plantafel im Büro (Microsoft 365)</h2>
+<label for="tenant">Verzeichnis-ID (Mandanten-ID)</label>
+<input id="tenant" placeholder="00000000-0000-0000-0000-000000000000">
+<p class="hint">Entra Admin Center → App-Registrierung → Übersicht</p>
+<label for="client">Anwendungs-ID (Client-ID)</label>
+<input id="client" placeholder="00000000-0000-0000-0000-000000000000">
+<label for="site">SharePoint-Seite</label>
+<input id="site" placeholder="firma.sharepoint.com:/sites/Seitenname">
+<p class="hint">Form: Hostname, Doppelpunkt, Pfad der Seite – z. B. aus https://firma.sharepoint.com/sites/Buero wird firma.sharepoint.com:/sites/Buero</p>
+<label for="bibliothek">Dokumentbibliothek (leer = Standardbibliothek)</label>
+<input id="bibliothek" placeholder="Dokumente">
+<label for="ordner">Ordner in der Bibliothek</label>
+<input id="ordner" value="Planung">
+
+<h2>2. Monteur-App</h2>
+<label for="flow">Adresse des Flows „BTB-App“ (HTTP-URL aus Power Automate) – oder des Claude-PCs</label>
+<input id="flow" placeholder="https://…">
+
+<div class="out">
+  <h3>Link für die Plantafel (einmal je Büro-Rechner öffnen)</h3>
+  <textarea id="lBuero" readonly></textarea>
+  <h3>Einrichtungs-Link für die Handys der Monteure</h3>
+  <textarea id="lApp" readonly></textarea>
+</div>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const b64=s=>btoa(unescape(encodeURIComponent(s)));
+const basis=location.href.replace(/[^/]*([?#].*)?$/,'');           // …/buero/
+function rechne(){
+  const c={tenant:$('tenant').value.trim(),client:$('client').value.trim(),site:$('site').value.trim().replace(/^https:\/\//,''),
+    bibliothek:$('bibliothek').value.trim(),ordner:$('ordner').value.trim()||'Planung'};
+  $('lBuero').value=c.client&&c.site?basis+'#m365='+encodeURIComponent(b64(JSON.stringify(c))):'(Client-ID und SharePoint-Seite eintragen)';
+  const f=$('flow').value.trim();
+  $('lApp').value=f?basis.replace(/buero\/$/,'')+'#setup='+encodeURIComponent(btoa(f)):'(Flow-Adresse eintragen)';
+}
+document.querySelectorAll('input').forEach(i=>i.addEventListener('input',rechne));rechne();
+</script>
+</body>
+</html>

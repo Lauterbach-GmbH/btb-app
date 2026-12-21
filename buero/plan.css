@@ -24,6 +24,7 @@ label.chk input{width:auto}
 #tabs button.on{color:var(--blau);border-bottom-color:var(--rot)}
 .modus{margin-left:auto;font-size:12px;padding:3px 8px;border-radius:10px;background:#fff4d6;color:#7a5a00}
 .modus.ok{background:#e3f3e6;color:#1d6b2f}
+.modus.err{background:#fde2e2;color:#a01212}
 main{padding:14px 18px}
 .bar{display:flex;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
 .bar h2{min-width:0}

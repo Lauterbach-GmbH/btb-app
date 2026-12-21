@@ -10,6 +10,12 @@ des Papier-Vordrucks und schickt es automatisch ins Büro. Deutsch und Polnisch,
 
 ## Wie ein Bericht ins Büro kommt
 
+**Zwei Betriebsarten, gleiche App:**
+- **Microsoft 365 (empfohlen):** Ein Power-Automate-Flow nimmt die Berichte an und liefert die Pläne aus. Die Plantafel speichert in SharePoint, Anmeldung mit dem Firmenkonto. Einrichtung: **[ANLEITUNG-MICROSOFT365.md](ANLEITUNG-MICROSOFT365.md)**, Links über `buero/einrichten.html`.
+- **Claude-PC:** `empfang/server.js` mit Tailscale Funnel (unten beschrieben).
+
+Beide verstehen dieselben Anfragen: `POST` Bericht (als `text/plain`), `GET ?aktion=projekte`, `GET ?aktion=monteure`.
+
 1. Monteur tippt „Fertig & senden“. Die App schickt PDF + Eckdaten an den Empfang auf dem Claude-PC.
    Ohne Netz bleibt der Bericht auf dem Handy und geht automatisch raus, sobald wieder Netz da ist.
 2. Der Empfang legt `…pdf` und `…__<id>.json` (Eckdaten) in den Ordner **BTB-Eingang** (10. Büro, per OneDrive synchronisiert).

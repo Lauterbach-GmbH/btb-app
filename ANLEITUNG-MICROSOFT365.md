@@ -1,0 +1,140 @@
+# Betrieb über Microsoft 365 (Power Automate Premium)
+
+Damit laufen BTB-App und Plantafel ohne den Claude-PC als Server:
+
+```
+Handy (BTB-App) ──POST Bericht──▶ Flow „BTB-App“ ──▶ SharePoint: Planung/BTB-Eingang/*.pdf + *.json
+Handy (BTB-App) ──GET Plan──────▶ Flow „BTB-App“ ◀── SharePoint: Planung/monteure.json, projekte.json
+Büro (Plantafel) ◀──Microsoft-Anmeldung, Graph──▶ SharePoint: Planung/plan.json (+ schreibt monteure.json)
+Claude-PC (nur noch Hintergrund): Berichte einsortieren, projekte.json pflegen, Wartungen aus PDS, Entwürfe Bauablaufpläne
+```
+
+Fällt der Claude-PC aus, können die Monteure trotzdem senden und ihren Plan abrufen. Das Büro plant trotzdem weiter.
+
+Zeitbedarf: etwa 1 Stunde. Reihenfolge einhalten.
+
+---
+
+## 1. Lizenz buchen
+
+1. Microsoft 365 Admin Center → **Marketplace** → „Power Automate Premium“ → 1 Lizenz kaufen
+   (Listenpreis ca. 15 € je Nutzer und Monat – Preis dort prüfen).
+2. Die Lizenz dem Konto zuweisen, dem der Flow gehören soll.
+   Empfehlung: ein Konto, das bleibt (nicht das eines Mitarbeiters, der gehen könnte).
+   Später eine zweite Person als **Mitbesitzer** des Flows eintragen.
+
+Nur der Besitzer des Flows braucht die Lizenz. Die Monteure brauchen keine.
+
+## 2. Ordner in SharePoint
+
+In der Dokumentbibliothek fürs Büro einen Ordner **`Planung`** anlegen, darin den Unterordner **`BTB-Eingang`**.
+
+- In `Planung` die Datei **`projekte.json`** ablegen. Sie enthält die Baustellenliste für die App, im gleichen Format wie `empfang/projekte.beispiel.json`.
+  Diese Datei pflegt später der Claude-PC.
+- `plan.json` und `monteure.json` legt die Plantafel beim ersten Speichern selbst an.
+- Die Versionierung der Bibliothek eingeschaltet lassen. Sie ersetzt die tägliche Sicherung.
+
+## 3. Flow „BTB-App“ bauen
+
+Power Automate → **Erstellen** → **Sofortiger Cloud-Flow** → Name `BTB-App` → Auslöser
+**„Wenn eine HTTP-Anforderung empfangen wird“**.
+
+### Auslöser
+- **Wer kann den Flow auslösen?** → **Jeder**. Das Geheimnis steckt in der langen Adresse, die erst nach dem Speichern erscheint.
+- Methode: **leer lassen**. Dann nimmt der Flow GET (Plan abholen) und POST (Bericht senden) an.
+- JSON-Schema: leer lassen.
+
+### Aktion: Bedingung „Ist es ein Bericht?“
+- links (Ausdruck): `empty(triggerOutputs()?['queries']?['aktion'])`
+- **ist gleich**
+- rechts (Ausdruck): `true`
+
+### Zweig **Wahr** (Bericht ablegen)
+
+1. **Verfassen** (umbenennen in `Bericht`). Eingabe als Ausdruck:
+   `json(string(triggerBody()))`
+2. **Verfassen** (umbenennen in `Dateiname`). Eingabe als Ausdruck:
+   `concat(replace(coalesce(outputs('Bericht')?['dateiname'],'BTB.pdf'),'.pdf',''),'__',outputs('Bericht')?['id'],'.pdf')`
+3. **SharePoint → Datei erstellen**
+   - Websiteadresse: die Büro-Seite; Ordnerpfad: `…/Planung/BTB-Eingang` (über das Ordnersymbol wählen)
+   - Dateiname: `outputs('Dateiname')`
+   - Dateiinhalt (Ausdruck): `base64ToBinary(outputs('Bericht')?['pdf'])`
+4. **SharePoint → Datei erstellen** (zweite, für die Angaben zum Bericht)
+   - gleicher Ordner
+   - Dateiname (Ausdruck): `replace(outputs('Dateiname'),'.pdf','.json')`
+   - Dateiinhalt (Ausdruck):
+     `string(setProperty(setProperty(removeProperty(outputs('Bericht'),'pdf'),'datei',outputs('Dateiname')),'empfangen',utcNow()))`
+5. *(optional, nur mit OK von Heiko)* **Bedingung** `outputs('Bericht')?['sonderarbeiten']` ist gleich `true`
+   → **Outlook: E-Mail senden (V2)** ans Büro, Betreff (Ausdruck) `concat('SONDERARBEITEN: ',outputs('Bericht')?['betreff'])`,
+   die PDF als Anlage (Name `outputs('Dateiname')`, Inhalt `base64ToBinary(outputs('Bericht')?['pdf'])`).
+6. **Antwort**
+   - Statuscode `200`
+   - Header: `Access-Control-Allow-Origin` = `*` und `Content-Type` = `application/json`
+   - Text: `{"ok":true}`
+
+### Zweig **Falsch** (Plan oder Baustellenliste ausliefern)
+
+1. **SharePoint → Dateiinhalt über Pfad abrufen**
+   - Websiteadresse: die Büro-Seite
+   - Dateipfad: zuerst über das Ordnersymbol `Planung/monteure.json` auswählen. Danach im Pfad **nur den Dateinamen** ersetzen durch den Ausdruck
+     `if(equals(triggerOutputs()?['queries']?['aktion'],'projekte'),'projekte.json','monteure.json')`
+2. **Antwort**
+   - Statuscode `200`
+   - Header: `Access-Control-Allow-Origin` = `*` und `Content-Type` = `application/json`
+   - Text: dynamischer Inhalt **Dateiinhalt** aus Schritt 1
+
+**Speichern.** Danach steht im Auslöser die **HTTP-URL**. Kopieren und wie ein Passwort behandeln.
+
+> Wird ein Bericht zweimal gesendet (z. B. nach einem Funkloch), hat er dieselbe Kennung im Dateinamen. Er landet dann nicht doppelt.
+> Beim Test einmal denselben Bericht zweimal senden und prüfen, dass der Flow nicht fehlschlägt.
+
+## 4. Anmeldung für die Plantafel (Entra-App-Registrierung, kostenlos)
+
+Entra Admin Center → **Identität → Anwendungen → App-Registrierungen → Neue Registrierung**
+
+- Name: `Baustellenplanung`
+- Kontotypen: **Nur Konten in diesem Organisationsverzeichnis**
+- Umleitungs-URI: Plattform **Single-Page-Anwendung (SPA)**,
+  `https://lauterbach-gmbh.github.io/btb-app/buero/`
+  (unter *Authentifizierung* zusätzlich `https://lauterbach-gmbh.github.io/btb-app/buero/index.html` eintragen)
+- Danach **API-Berechtigungen → Berechtigung hinzufügen → Microsoft Graph → Delegierte Berechtigungen → `Files.ReadWrite.All`**
+  → **Administratorzustimmung für … erteilen**
+- Unter **Übersicht** die **Anwendungs-ID (Client)** und die **Verzeichnis-ID (Mandant)** notieren.
+
+Die Plantafel kann damit nur, was der angemeldete Mitarbeiter in SharePoint ohnehin darf.
+Wer keinen Zugriff auf den Ordner `Planung` hat, kann auch nicht planen.
+
+## 5. Links erzeugen
+
+Die Seite `https://lauterbach-gmbh.github.io/btb-app/buero/einrichten.html` öffnen und eintragen:
+- Mandanten-ID, Client-ID
+- SharePoint-Seite in der Form `<firma>.sharepoint.com:/sites/<Seite>`
+- Bibliothek: leer lassen, wenn es die Standardbibliothek ist
+- Ordner: `Planung`
+- Flow-Adresse
+
+Die Seite rechnet nur im Browser und speichert nichts. Sie erzeugt zwei Links:
+- **Plantafel-Link:** auf jedem Büro-Rechner einmal öffnen. Danach reicht die normale Adresse `…/buero/`.
+- **Monteur-Link:** an die Handys der Monteure (wie bisher der Einrichtungs-Link).
+
+Im Code und im öffentlichen Repo stehen keine Firmendaten. Alles steckt nur in diesen Links.
+
+## 6. Test
+
+1. Plantafel-Link öffnen → mit dem Firmenkonto anmelden. Oben rechts muss „SharePoint · Name“ stehen.
+2. Unter **Trupps** die echten Monteure/Kolonnen eintragen. Danach liegen `plan.json` und `monteure.json` im Ordner `Planung`.
+3. Auf einem Handy den Monteur-Link öffnen → Einstellungen → „Ich bin …“. Die Namen aus der Plantafel müssen erscheinen.
+4. Einen Einsatz für heute planen. Das Handy zeigt ihn unter „Mein Plan“ (App neu öffnen).
+5. Einen Test-Bericht senden. PDF und JSON müssen in `Planung/BTB-Eingang` liegen. In Power Automate den Ausführungsverlauf ansehen.
+6. Den gleichen Plan auf zwei Rechnern öffnen und auf beiden etwas ändern. Der zweite Rechner muss melden: „Jemand anderes hat den Plan gerade geändert“.
+
+## 7. Was der Claude-PC dann noch tut (Auftrag per Mail)
+
+- `Planung/BTB-Eingang` ist per OneDrive synchronisiert. Neue Berichte in die Projektordner einsortieren, wie bisher.
+  Die PDF steht im Feld `datei` der JSON-Datei.
+- `Planung/projekte.json` aktuell halten (laufende Projekte).
+- Wartungen aus PDS liefern (eigene Datei, die die Plantafel übernimmt – folgt).
+- Entwürfe der Bauablaufpläne aus den Kundenterminplänen erstellen.
+
+Der Weg über den Claude-PC (`empfang/server.js`) funktioniert weiter. Er versteht dieselben Anfragen.
+Man kann also jederzeit zurück- oder umschalten, nur der Monteur-Link ändert sich.

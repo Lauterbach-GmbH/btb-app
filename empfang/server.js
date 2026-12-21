@@ -11,6 +11,7 @@ fs.mkdirSync(cfg.eingang,{recursive:true});
 const PLAN=cfg.plan||path.join(__dirname,'plan.json');
 const SICHERUNG=cfg.sicherung||path.join(path.dirname(PLAN),'Sicherung');
 const BUERO=path.join(__dirname,'..','buero'), WURZEL=path.join(__dirname,'..');
+const {monteureDaten}=require('../buero/monteure.js');
 const LEER={rev:0,ressourcen:[],projekte:[],einsaetze:[],wartungen:[],service:[],buero:[]};
 
 const log=(...a)=>{const l=`${new Date().toISOString()} ${a.join(' ')}\n`;fs.appendFile(LOG,l,()=>{});process.stdout.write(l);};
@@ -105,6 +106,8 @@ http.createServer((req,res)=>{
     try{return send(res,200,JSON.parse(fs.readFileSync(path.join(__dirname,cfg.projekte||'projekte.json'),'utf8')));}
     catch(e){return send(res,200,[]);}
   }
+  if(req.method==='GET'&&url.searchParams.get('aktion')==='monteure')   // Trupps + Plan je Trupp (gleiches Format wie monteure.json in SharePoint)
+    return send(res,200,monteureDaten(lesePlan()));
   if(req.method==='GET'&&url.searchParams.get('aktion')==='ressourcen')
     return send(res,200,lesePlan().ressourcen.map(r=>({id:r.id,name:r.name,typ:r.typ})));
   if(req.method==='GET'&&url.searchParams.get('aktion')==='plan')

@@ -228,7 +228,8 @@ const b64=blob=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(String
 /* ---------- Automatisch senden (mit Warteschlange bei fehlendem Netz) ---------- */
 async function upload(item){
   const api=API();if(!api)throw new Error('keine Adresse');
-  const res=await fetch(api,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(item)});
+  // text/plain: der Browser fragt dann nicht vorab nach (CORS) – so klappt es mit dem Claude-PC und mit dem Power-Automate-Flow
+  const res=await fetch(api,{method:'POST',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:JSON.stringify(item)});
   if(!res.ok)throw new Error('HTTP '+res.status);
 }
 async function makeItem(rep){
@@ -323,10 +324,18 @@ $('btnPreview').onclick=()=>{
 let plan=ls.get('btb-plan',[]);          // [{datum,art,titel,nr,name,adresse,notiz,mann,problem,kontakt}]
 const WER=()=>ls.get('btb-wer','');
 const apiUrl=q=>{const a=API();return a?a+(a.includes('?')?'&':'?')+q:'';};
+// Büro-Daten für die Monteure: {stand, ressourcen:[{id,name,typ}], plaene:{id:[…]}} – vom Claude-PC oder aus SharePoint (Flow)
+async function loadMonteure(){
+  if(!API())return null;
+  try{const res=await fetch(apiUrl('aktion=monteure'),{cache:'no-store'});if(!res.ok)throw 0;
+    const d=await res.json();if(!d||!Array.isArray(d.ressourcen))throw 0;ls.set('btb-ressourcen',d.ressourcen);return d;}
+  catch(e){return null;}   /* offline: letzter Stand bleibt */
+}
+const tagPlus=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 async function loadPlan(){
   if(!API()||!WER()){renderPlan();return;}
-  try{const res=await fetch(apiUrl('aktion=plan&wer='+encodeURIComponent(WER())),{cache:'no-store'});if(!res.ok)throw 0;
-    plan=await res.json();ls.set('btb-plan',plan);}catch(e){/* offline: letzter Stand bleibt */}
+  const d=await loadMonteure();
+  if(d){const von=tagPlus(-1),bis=tagPlus(13);plan=((d.plaene||{})[WER()]||[]).filter(e=>e.datum>=von&&e.datum<=bis);ls.set('btb-plan',plan);}
   renderPlan();applyPlan();
 }
 const PART={bau:'Baustelle',wartung:'Wartung',service:'Service',abw:'frei'};
@@ -356,7 +365,7 @@ function applyPlan(){   // leere Baustelle mit dem Plan des Tages füllen
 }
 async function loadWer(){
   const sel=$('sWer');let list=ls.get('btb-ressourcen',[]);
-  if(API())try{const res=await fetch(apiUrl('aktion=ressourcen'),{cache:'no-store'});if(res.ok){list=await res.json();ls.set('btb-ressourcen',list);}}catch(e){}
+  const d=await loadMonteure();if(d)list=d.ressourcen;
   sel.innerHTML=`<option value="">${T('– bitte wählen –')}</option>`+list.map(x=>`<option value="${esc(x.id)}">${esc(x.name)}</option>`).join('');
   sel.value=WER();sel.disabled=!list.length;
 }

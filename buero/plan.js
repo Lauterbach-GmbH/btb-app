@@ -1,6 +1,7 @@
 /* Baustellenplanung Lauterbach – Plantafel fürs Büro.
    Drei Ebenen: Bauablaufplan je Projekt → Wochenplan (Vorschlag + Handarbeit) ← Wartung + Service.
-   Daten: vom Claude-PC (GET/PUT ./daten) oder – ohne Server – Musterdaten im Browser. */
+   Daten: in SharePoint über Microsoft 365 (Anmeldung mit dem Firmenkonto), vom Claude-PC (GET/PUT ./daten)
+   oder – ohne beides – Musterdaten im Browser. */
 'use strict';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -32,20 +33,97 @@ const arbeitstag=s=>{const w=parse(s).getDay();return w>0&&w<6&&!feiertag(s);};
 /* ---------- Daten ---------- */
 let D,state={view:'woche',wk:monday(HEUTE),sa:false,proj:null,wtFilter:'offen',wtSuche:'',svAlle:false};
 const LEER={rev:0,ressourcen:[],projekte:[],einsaetze:[],wartungen:[],service:[],buero:[]};
-const Store={mode:'muster',
+/* Microsoft 365: plan.json + monteure.json in einem SharePoint-Ordner, Zugriff über Microsoft Graph.
+   Einrichtung einmal je Browser über den Link …/buero/#m365=<Base64-JSON> mit {tenant, client, site, bibliothek, ordner}.
+   Im Code stehen keine Firmendaten – die Werte kommen nur über diesen Link in den Browser. */
+const SCOPES=['Files.ReadWrite.All'];
+const M365={cfg:null,app:null,konto:null,drive:null,etag:null,
+  bereit(){
+    const m=location.hash.match(/m365=([^&]+)/);
+    if(m){try{const c=JSON.parse(decodeURIComponent(escape(atob(decodeURIComponent(m[1])))));if(c.client&&c.site)localStorage.setItem('plan-m365',JSON.stringify(c));}catch(e){}
+      history.replaceState(null,'',location.pathname+location.search);}
+    try{this.cfg=JSON.parse(localStorage.getItem('plan-m365')||'null');}catch(e){this.cfg=null;}
+    return !!(this.cfg&&this.cfg.client&&this.cfg.site&&window.msal);
+  },
+  async anmelden(){
+    if(this.konto)return;
+    this.app=new msal.PublicClientApplication({auth:{clientId:this.cfg.client,authority:'https://login.microsoftonline.com/'+(this.cfg.tenant||'organizations'),redirectUri:location.origin+location.pathname},
+      cache:{cacheLocation:'localStorage'}});
+    await this.app.initialize();
+    const r=await this.app.handleRedirectPromise();
+    this.konto=(r&&r.account)||this.app.getAllAccounts()[0]||null;
+    if(!this.konto){await this.app.loginRedirect({scopes:SCOPES});await new Promise(()=>{});}   // Seite wechselt zur Anmeldung
+  },
+  async token(){
+    try{return (await this.app.acquireTokenSilent({scopes:SCOPES,account:this.konto})).accessToken;}
+    catch(e){await this.app.acquireTokenRedirect({scopes:SCOPES,account:this.konto});await new Promise(()=>{});}
+  },
+  async g(pfad,opt={}){return fetch('https://graph.microsoft.com/v1.0'+pfad,{...opt,cache:'no-store',headers:{Authorization:'Bearer '+await this.token(),...(opt.headers||{})}});},
+  pfad(datei){return [...String(this.cfg.ordner||'Planung').split('/'),datei].filter(Boolean).map(encodeURIComponent).join('/');},
+  async laufwerk(){
+    if(this.drive)return this.drive;
+    const site=encodeURI(this.cfg.site);   // z. B. firma.sharepoint.com:/sites/Buero
+    if(this.cfg.bibliothek){const r=await this.g(`/sites/${site}:/drives?$select=id,name`);if(!r.ok)throw new Error('SharePoint-Seite nicht gefunden ('+r.status+')');
+      const d=(await r.json()).value.find(x=>x.name===this.cfg.bibliothek);if(!d)throw new Error('Bibliothek „'+this.cfg.bibliothek+'“ nicht gefunden');return this.drive=d.id;}
+    const r=await this.g(`/sites/${site}:/drive?$select=id`);if(!r.ok)throw new Error('SharePoint-Seite nicht gefunden ('+r.status+')');
+    return this.drive=(await r.json()).id;
+  },
+  async meta(datei){const r=await this.g(`/drives/${await this.laufwerk()}/root:/${this.pfad(datei)}?$select=eTag,lastModifiedBy`);
+    if(r.status===404)return null;if(!r.ok)throw new Error('Lesen fehlgeschlagen ('+r.status+')');return r.json();},
+  async lesen(){
+    const r=await this.g(`/drives/${await this.laufwerk()}/root:/${this.pfad('plan.json')}`);
+    if(r.status===404){this.etag=null;return {...LEER};}
+    if(!r.ok)throw new Error('Lesen fehlgeschlagen ('+r.status+')');
+    const it=await r.json();this.etag=it.eTag;
+    const c=await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'});return Object.assign({},LEER,await c.json());
+  },
+  async schreiben(daten){   // true = ok, 'konflikt' = jemand anderes war schneller
+    const drv=await this.laufwerk(),h={'Content-Type':'application/json'};if(this.etag)h['If-Match']=this.etag;
+    const r=await this.g(`/drives/${drv}/root:/${this.pfad('plan.json')}:/content`+(this.etag?'':'?@microsoft.graph.conflictBehavior=fail'),{method:'PUT',headers:h,body:JSON.stringify(daten)});
+    if(r.status===412||r.status===409)return 'konflikt';
+    if(!r.ok)throw new Error('Speichern fehlgeschlagen ('+r.status+')');
+    this.etag=(await r.json()).eTag;
+    await this.monteure(daten);
+    return true;
+  },
+  async monteure(daten){   // Datei, die der Flow an die Monteur-App ausliefert (6 Wochen im Voraus)
+    try{await this.g(`/drives/${await this.laufwerk()}/root:/${this.pfad('monteure.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(monteureDaten(daten,{tage:41}))});}
+    catch(e){console.warn('monteure.json',e);}
+  },
+  abmelden(){localStorage.removeItem('plan-m365');if(this.app&&this.konto)this.app.logoutRedirect({account:this.konto});else location.reload();}
+};
+
+const Store={mode:'muster',fehler:'',
   async load(){
+    if(this.mode==='m365'||M365.bereit()){
+      this.mode='m365';
+      try{await M365.anmelden();const d=await M365.lesen();this.fehler='';return d;}
+      catch(e){this.fehler=e.message;console.error(e);await meldung('Die Planung in SharePoint ist gerade nicht erreichbar: '+e.message+'. Ich zeige die Musterdaten – Änderungen werden nicht gespeichert.');
+        this.mode='aus';return demoDaten();}
+    }
     try{const r=await fetch('daten',{cache:'no-store'});
       if(r.ok&&(r.headers.get('content-type')||'').includes('json')){this.mode='server';return Object.assign({},LEER,await r.json());}}catch(e){}
     this.mode='muster';const s=localStorage.getItem('plan-muster');return s?JSON.parse(s):demoDaten();
   },
+  async konflikt(){await meldung('Jemand anderes hat den Plan gerade geändert. Ich lade den neuen Stand – bitte die letzte Änderung noch einmal machen.');D=await this.load();render();return false;},
   async save(){
+    if(this.mode==='aus')return false;
     if(this.mode==='muster'){localStorage.setItem('plan-muster',JSON.stringify(D));return true;}
     try{
+      if(this.mode==='m365'){
+        D.rev=(D.rev||0)+1;D.geaendert={wann:new Date().toISOString(),wer:M365.konto&&M365.konto.name||''};
+        const ok=await M365.schreiben(D);if(ok==='konflikt')return this.konflikt();return true;
+      }
       const r=await fetch('daten',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(D)});
-      if(r.status===409){await meldung('Jemand anderes hat den Plan gerade geändert. Ich lade den neuen Stand – bitte die letzte Änderung noch einmal machen.');D=await this.load();render();return false;}
+      if(r.status===409)return this.konflikt();
       if(!r.ok)throw new Error(r.status);
       D.rev=(await r.json()).rev;return true;
     }catch(e){toast('Speichern hat nicht geklappt – bitte noch einmal versuchen','err');return false;}
+  },
+  async neuerStand(){   // für die Abfrage alle 30 s: gibt neue Daten zurück, wenn sich etwas geändert hat
+    if(this.mode==='m365'){const m=await M365.meta('plan.json');if(m&&m.eTag!==M365.etag)return M365.lesen();return null;}
+    if(this.mode==='server'){const r=await fetch('daten',{cache:'no-store'});const n=await r.json();return n.rev!==D.rev?Object.assign({},LEER,n):null;}
+    return null;
   }
 };
 function commit(){render();Store.save();}
@@ -373,7 +451,12 @@ function renderTrupps(){
       <td class="num"><input type="number" min="1" max="40" data-k="mann" value="${r.mann}"></td><td><input data-k="notiz" value="${esc(r.notiz||'')}"></td>
       <td class="muted small">${esc(r.id)}</td>
       <td><button type="button" data-up="${r.id}" title="nach oben">▲</button> <button type="button" class="danger" data-delr="${r.id}">✕</button></td></tr>`).join('');
-  $('datenInfo').innerHTML=Store.mode==='server'?`Gespeichert auf dem Claude-PC · Stand ${D.rev||0}`:'Musterdaten nur in diesem Browser. <button type="button" id="reset" class="ghost">Musterdaten neu laden</button>';
+  const ge=D.geaendert&&D.geaendert.wann?` · zuletzt ${new Date(D.geaendert.wann).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}${D.geaendert.wer?' von '+esc(D.geaendert.wer):''}`:'';
+  $('datenInfo').innerHTML={m365:`Gespeichert in SharePoint (${esc((M365.cfg.ordner||'Planung')+'/plan.json')}) · Stand ${D.rev||0}${ge} <button type="button" id="abmelden" class="ghost">Abmelden</button>`,
+    server:`Gespeichert auf dem Claude-PC · Stand ${D.rev||0}${ge}`,
+    aus:`SharePoint nicht erreichbar (${esc(Store.fehler)}) – Seite neu laden. <button type="button" id="abmelden" class="ghost">Verbindung entfernen</button>`,
+    muster:'Musterdaten nur in diesem Browser. <button type="button" id="reset" class="ghost">Musterdaten neu laden</button>'}[Store.mode];
+  const a=$('abmelden');if(a)a.onclick=()=>M365.abmelden();
   const b=$('reset');if(b)b.onclick=()=>{localStorage.removeItem('plan-muster');location.reload();};
 }
 $('rTab').addEventListener('change',e=>{const t=e.target,tr=t.closest('tr');if(!tr||!t.dataset.k)return;const r=res(tr.dataset.r);r[t.dataset.k]=t.type==='number'?+t.value:t.value;commit();});
@@ -389,14 +472,16 @@ function zeige(v){state.view=v;document.querySelectorAll('#tabs button').forEach
   document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);render();}
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b)zeige(b.dataset.view);});
 function render(){
-  const m=$('modus');m.textContent=Store.mode==='server'?'Claude-PC verbunden':'Musterdaten – Vorführung';m.className='modus'+(Store.mode==='server'?' ok':'');
+  const m=$('modus'),txt={m365:'SharePoint · '+(M365.konto?M365.konto.name:''),server:'Claude-PC verbunden',aus:'nicht verbunden – nur ansehen',muster:'Musterdaten – Vorführung'};
+  m.textContent=txt[Store.mode];m.className='modus'+(Store.mode==='m365'||Store.mode==='server'?' ok':Store.mode==='aus'?' err':'');
   ({woche:renderWoche,projekte:renderProjekte,wartung:renderWartung,service:renderService,trupps:renderTrupps})[state.view]();
 }
 (async()=>{
   D=await Store.load();render();
   // andere Büro-Rechner: alle 30 s neuen Stand holen, wenn gerade nichts offen ist
-  if(Store.mode==='server')setInterval(async()=>{
-    if(document.querySelector('dialog[open]')||document.activeElement&&document.activeElement.matches('input,select,textarea'))return;
-    try{const r=await fetch('daten',{cache:'no-store'});const n=await r.json();if(n.rev!==D.rev){D=Object.assign({},LEER,n);render();}}catch(e){}
+  if(Store.mode==='m365')M365.monteure(D);   // Monteur-Datei täglich frisch halten, auch ohne Änderung
+  if(Store.mode==='server'||Store.mode==='m365')setInterval(async()=>{
+    if(document.hidden||document.querySelector('dialog[open]')||document.activeElement&&document.activeElement.matches('input,select,textarea'))return;
+    try{const n=await Store.neuerStand();if(n){D=n;render();}}catch(e){}
   },30000);
 })();
