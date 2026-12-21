@@ -191,7 +191,7 @@ function chip(e){
   const i=info(e),r=res(e.res),s=e.art==='service'?serv(e.ref):null;
   const mann=r&&r.typ==='kolonne'&&e.art==='bau'?` · ${e.mann} M`:'';
   const titel=`${i.t}${i.o?' – '+i.o:''}${e.notiz?'\nNotiz: '+e.notiz:''}${e.auto?'\n(aus Bauablaufplan vorgeschlagen)':''}`;
-  return `<div class="chip art-${e.art} ${s&&s.prio==1?'p1':''} ${e.auto?'auto':''}" draggable="true" data-e="${e.id}" title="${esc(titel)}">${esc(e.art==='bau'?i.k+' '+(proj(e.ref)||{}).name:i.t)}<small>${mann}${e.notiz?' · '+esc(e.notiz):''}</small></div>`;
+  return `<div class="chip art-${e.art} ${s&&s.prio==1?'p1':''} ${e.auto?'auto':''}" draggable="true" data-e="${e.id}" title="${esc(titel)}">${esc(e.art==='bau'&&proj(e.ref)?i.k+' '+proj(e.ref).name:i.t)}<small>${mann}${e.notiz?' · '+esc(e.notiz):''}</small></div>`;
 }
 function renderHinweise(tage){
   const w=[],ms=[];
@@ -264,14 +264,20 @@ $('wGrid').addEventListener('click',e=>{
   const c=e.target.closest('.chip');if(c){oeffne(D.einsaetze.find(x=>x.id===c.dataset.e));return;}
   const td=e.target.closest('td.cell');if(td)oeffne(null,td.dataset.res,td.dataset.d);
 });
+const FREI='__frei__';
+function freiZeigen(){const f=$('eForm'),an=f.ref.value===FREI;$('eFreiL').hidden=!an;f.frei.required=an;}
 function refOptionen(art,cur){
   const f=$('eForm');let o=[];
   if(art==='bau'){const nrs=new Set(D.projekte.map(p=>p.nr));o=[...D.projekte,...LISTE.filter(p=>!nrs.has(p.nr))].map(p=>[p.nr,`${p.nr} ${p.name}`]);}
   if(art==='wartung')o=D.wartungen.filter(w=>w.status!=='gekuendigt'||w.id===cur).map(w=>[w.id,`${w.kunde} – ${w.objekt}, ${w.ort} (${w.faellig?'fällig '+monat(w.faellig):'neu'})`]);
   if(art==='service')o=D.service.filter(s=>s.status!=='erledigt'||s.id===cur).map(s=>[s.id,`${s.prio==1?'NOTFALL · ':''}${s.kunde}: ${s.problem.slice(0,50)}`]);
   if(art==='abw')o=ABW.map(a=>[a,a]);
+  const frei=art==='bau'||art==='abw';
+  if(frei)o.push([FREI,'✎ freie Eingabe …']);
   f.ref.innerHTML=o.length?o.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''):'<option value="">– nichts vorhanden –</option>';
-  if(cur)f.ref.value=cur;
+  f.frei.value='';
+  if(cur){f.ref.value=cur;if(frei&&f.ref.value!==cur){f.ref.value=FREI;f.frei.value=cur;}}
+  freiZeigen();
   $('eMannL').hidden=art!=='bau';
 }
 function oeffne(e,resId,d){
@@ -283,14 +289,16 @@ function oeffne(e,resId,d){
   $('dlgE').showModal();
 }
 $('eForm').art.onchange=()=>refOptionen($('eForm').art.value);
+$('eForm').ref.onchange=()=>{freiZeigen();if(!$('eFreiL').hidden)$('eForm').frei.focus();};
 $('eForm').res.onchange=()=>{const f=$('eForm');if(!edit)f.mann.value=(res(f.res.value)||{}).mann||1;};
 $('eForm').onsubmit=e=>{
-  const f=$('eForm');if(!f.ref.value){e.preventDefault();toast('Bitte auswählen, was gemacht wird','err');return;}
+  const f=$('eForm'),ref=f.ref.value===FREI?f.frei.value.trim():f.ref.value;
+  if(!ref){e.preventDefault();toast(f.ref.value===FREI?'Bitte eintragen, was gemacht wird':'Bitte auswählen, was gemacht wird','err');return;}
   const r=res(f.res.value);
-  if(edit){Object.assign(edit,{res:r.id,art:f.art.value,ref:f.ref.value,datum:f.datum.value,mann:+f.mann.value||1,notiz:f.notiz.value.trim(),auto:false});
+  if(edit){Object.assign(edit,{res:r.id,art:f.art.value,ref,datum:f.datum.value,mann:+f.mann.value||1,notiz:f.notiz.value.trim(),auto:false});
     if(f.art.value==='service'){const s=serv(f.ref.value);if(s&&s.status==='offen')s.status='eingeplant';}}
   else{const bis=f.bis.value&&f.bis.value>f.datum.value?f.bis.value:f.datum.value;let n=0;
-    for(let d=f.datum.value;d<=bis;d=add(d,1)){if(d!==f.datum.value&&!arbeitstag(d))continue;einplanen(f.art.value,f.ref.value,r,d,+f.mann.value||1,f.notiz.value.trim());n++;if(n>60)break;}}
+    for(let d=f.datum.value;d<=bis;d=add(d,1)){if(d!==f.datum.value&&!arbeitstag(d))continue;einplanen(f.art.value,ref,r,d,+f.mann.value||1,f.notiz.value.trim());n++;if(n>60)break;}}
   commit();
 };
 $('eDel').onclick=()=>{if(!edit)return;D.einsaetze=D.einsaetze.filter(x=>x!==edit);
