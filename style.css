@@ -103,3 +103,4 @@ dialog.full{width:min(620px,calc(100vw - 16px));height:calc(100vh - 40px)}
 .plancard .pw{display:flex;gap:8px;padding:5px 0;border-bottom:1px solid var(--line);font-size:14px}
 .plancard .pw b{min-width:64px;color:var(--blau)}
 .plancard a{color:var(--blau)}
+.plancard .pfehler{color:#c62828;font-size:13px;margin:6px 0 0}.plancard .pfehler:empty{display:none}

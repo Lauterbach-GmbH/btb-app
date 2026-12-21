@@ -45,7 +45,7 @@ const PL={
 '✓ Automatisches Senden ans Büro ist eingerichtet.':'✓ Automatyczne wysyłanie do biura jest ustawione.',
 'Automatisches Senden ist noch nicht eingerichtet (Einrichtungs-Link vom Büro öffnen).':'Automatyczne wysyłanie nie jest jeszcze ustawione (otwórz link z biura).',
 'Ja':'Tak','OK':'OK',
-'Mein Plan':'Mój plan','Nächste Tage':'Następne dni','Ich bin (dann steht der Plan vom Büro schon drin)':'Jestem (wtedy plan z biura jest już wpisany)',
+'Mein Plan':'Mój plan','Nächste Tage':'Następne dni','Plan konnte nicht abgerufen werden ({0}).':'Nie udało się pobrać planu ({0}).','Letzter Stand: {0}':'Ostatni stan: {0}','Ich bin (dann steht der Plan vom Büro schon drin)':'Jestem (wtedy plan z biura jest już wpisany)',
 '– bitte wählen –':'– proszę wybrać –','Karte':'Mapa','Wartung':'Serwis okresowy','Service':'Serwis','frei':'wolne',
 'Urlaub':'Urlop','Krank':'Chorobowe','Berufsschule':'Szkoła zawodowa','Überstundenabbau':'Odbiór nadgodzin','Sonstiges':'Inne',
 'So':'Nd','Mo':'Pn','Di':'Wt','Mi':'Śr','Do':'Cz','Fr':'Pt','Sa':'Sb',

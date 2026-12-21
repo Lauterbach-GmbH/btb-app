@@ -340,11 +340,12 @@ let plan=ls.get('btb-plan',[]);          // [{datum,art,titel,nr,name,adresse,no
 const WER=()=>ls.get('btb-wer','');
 const apiUrl=q=>{const a=API();return a?a+(a.includes('?')?'&':'?')+q:'';};
 // Büro-Daten für die Monteure: {stand, ressourcen:[{id,name,typ}], plaene:{id:[…]}} – vom Claude-PC oder aus SharePoint (Flow)
+let planFehler='';
 async function loadMonteure(){
   if(!API())return null;
-  try{const res=await fetch(apiUrl('aktion=monteure'),{cache:'no-store'});if(!res.ok)throw 0;
-    const d=await leseJson(res);if(!d||!Array.isArray(d.ressourcen))throw 0;ls.set('btb-ressourcen',d.ressourcen);return d;}
-  catch(e){return null;}   /* offline: letzter Stand bleibt */
+  try{const res=await fetch(apiUrl('aktion=monteure'),{cache:'no-store'});if(!res.ok)throw new Error('HTTP '+res.status);
+    const d=await leseJson(res);if(!d||!Array.isArray(d.ressourcen))throw new Error('Antwort ohne Plan');ls.set('btb-ressourcen',d.ressourcen);planFehler='';ls.set('btb-plan-stand',new Date().toISOString());return d;}
+  catch(e){planFehler=navigator.onLine===false?'offline':(e&&e.message)||'keine Verbindung';return null;}   /* offline: letzter Stand bleibt */
 }
 const tagPlus=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
 async function loadPlan(){
@@ -366,7 +367,9 @@ function renderPlan(){
     ${e.notiz?`<div class="pn">${esc(e.notiz)}</div>`:''}`).join('')
     :`<p class="muted">${T('Für {0} ist nichts geplant – bitte Baustelle selbst wählen.',deDate(r.datum))}</p>`;
   const rest=plan.filter(e=>e.datum>r.datum);
-  $('planMehr').hidden=!rest.length;
+  $('planMehr').hidden=!rest.length;if(!heute.length&&rest.length)$('planMehr').open=true;   // heute nichts → nächste Tage gleich zeigen
+  const st=ls.get('btb-plan-stand','');
+  $('planStand').textContent=planFehler?T('Plan konnte nicht abgerufen werden ({0}).',planFehler)+(st?' '+T('Letzter Stand: {0}',new Date(st).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})):''):'';
   $('planWoche').innerHTML=rest.map(e=>`<div class="pw"><b>${wtag(e.datum)}</b><span>${esc(planTitel(e))}${e.notiz?` · <i>${esc(e.notiz)}</i>`:''}</span></div>`).join('');
 }
 function wtag(d){const x=new Date(d+'T12:00');return `${T(['So','Mo','Di','Mi','Do','Fr','Sa'][x.getDay()])} ${deDate(d).slice(0,6)}`;}
