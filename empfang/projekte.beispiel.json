@@ -1,1 +1,5 @@
-[]
+[
+  {"nr": "2701", "name": "Supermarkt Nord"},
+  {"nr": "2702", "name": "Gewerbehalle Ost"},
+  {"nr": "2703", "name": "Wohnanlage Musterweg"}
+]
