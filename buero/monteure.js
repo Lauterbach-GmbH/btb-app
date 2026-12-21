@@ -8,7 +8,7 @@
   const plusTage=(n,heute)=>{const d=heute?new Date(heute+'T12:00:00'):new Date();d.setDate(d.getDate()+n);return isoTag(d);};
   function monteureDaten(d,opt){
     const heute=opt&&opt.heute,von=plusTage(-1,heute),bis=plusTage(opt&&opt.tage||13,heute);
-    const projekte=d.projekte||[],wartungen=d.wartungen||[],service=d.service||[];
+    const projekte=[...(d.projekte||[]),...((opt&&opt.liste)||[])],wartungen=d.wartungen||[],service=d.service||[];
     const titel=e=>{
       if(e.art==='bau'){const p=projekte.find(x=>x.nr===e.ref);return{titel:p?`${p.nr} ${p.name}`:e.ref,nr:p?p.nr:'',name:p?p.name:'',adresse:p?p.ort:''};}
       if(e.art==='wartung'){const w=wartungen.find(x=>x.id===e.ref);return{titel:w?`Wartung ${w.kunde} – ${w.objekt}`:'Wartung',adresse:w?w.ort:''};}

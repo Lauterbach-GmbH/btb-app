@@ -87,8 +87,15 @@ const M365={cfg:null,app:null,konto:null,drive:null,etag:null,
     return true;
   },
   async monteure(daten){   // Datei, die der Flow an die Monteur-App ausliefert (6 Wochen im Voraus)
-    try{await this.g(`/drives/${await this.laufwerk()}/root:/${this.pfad('monteure.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(monteureDaten(daten,{tage:41}))});}
+    try{await this.g(`/drives/${await this.laufwerk()}/root:/${this.pfad('monteure.json')}:/content`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(monteureDaten(daten,{tage:41,liste:LISTE}))});}
     catch(e){console.warn('monteure.json',e);}
+  },
+  async liste(){   // projekte.json im selben Ordner: Baustellen für die Auswahl
+    try{const r=await this.g(`/drives/${await this.laufwerk()}/root:/${this.pfad('projekte.json')}`);if(!r.ok)return [];
+      const it=await r.json(),c=await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'});
+      const t=(await c.text()).replace(/^\uFEFF/,''),j=JSON.parse(t);
+      return (Array.isArray(j)?j:j.projekte||[]).filter(p=>p&&p.nr).map(p=>({nr:String(p.nr),name:p.name||'',ort:p.ort||''}));}
+    catch(e){console.warn('projekte.json',e);return [];}
   },
   abmelden(){localStorage.removeItem('plan-m365');if(this.app&&this.konto)this.app.logoutRedirect({account:this.konto});else location.reload();}
 };
@@ -128,7 +135,8 @@ const Store={mode:'muster',fehler:'',
 };
 function commit(){render();Store.save();}
 const res=id=>D.ressourcen.find(r=>r.id===id);
-const proj=nr=>D.projekte.find(p=>p.nr===nr);
+let LISTE=[];   // alle Baustellen aus projekte.json (auch ohne Bauablaufplan)
+const proj=nr=>D.projekte.find(p=>p.nr===nr)||LISTE.find(p=>p.nr===nr);
 const wart=id=>D.wartungen.find(w=>w.id===id);
 const serv=id=>D.service.find(s=>s.id===id);
 const ABW=['Urlaub','Krank','Berufsschule','Überstundenabbau','Sonstiges'];
@@ -258,7 +266,7 @@ $('wGrid').addEventListener('click',e=>{
 });
 function refOptionen(art,cur){
   const f=$('eForm');let o=[];
-  if(art==='bau')o=D.projekte.map(p=>[p.nr,`${p.nr} ${p.name}`]);
+  if(art==='bau'){const nrs=new Set(D.projekte.map(p=>p.nr));o=[...D.projekte,...LISTE.filter(p=>!nrs.has(p.nr))].map(p=>[p.nr,`${p.nr} ${p.name}`]);}
   if(art==='wartung')o=D.wartungen.filter(w=>w.status!=='gekuendigt'||w.id===cur).map(w=>[w.id,`${w.kunde} – ${w.objekt}, ${w.ort} (${w.faellig?'fällig '+monat(w.faellig):'neu'})`]);
   if(art==='service')o=D.service.filter(s=>s.status!=='erledigt'||s.id===cur).map(s=>[s.id,`${s.prio==1?'NOTFALL · ':''}${s.kunde}: ${s.problem.slice(0,50)}`]);
   if(art==='abw')o=ABW.map(a=>[a,a]);
@@ -479,7 +487,7 @@ function render(){
 (async()=>{
   D=await Store.load();render();
   // andere Büro-Rechner: alle 30 s neuen Stand holen, wenn gerade nichts offen ist
-  if(Store.mode==='m365')M365.monteure(D);   // Monteur-Datei täglich frisch halten, auch ohne Änderung
+  if(Store.mode==='m365'){LISTE=await M365.liste();render();M365.monteure(D);}   // Monteur-Datei täglich frisch halten, auch ohne Änderung
   if(Store.mode==='server'||Store.mode==='m365')setInterval(async()=>{
     if(document.hidden||document.querySelector('dialog[open]')||document.activeElement&&document.activeElement.matches('input,select,textarea'))return;
     try{const n=await Store.neuerStand();if(n){D=n;render();}}catch(e){}
