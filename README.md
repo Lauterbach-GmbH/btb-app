@@ -31,7 +31,7 @@ Voraussetzung: Node.js (ist für den WhatsApp-Bot schon da), pm2, Tailscale.
 2. `C:\Claude\btb-app\empfang\config.beispiel.json` nach `config.json` kopieren und eintragen:
    - `key`: langer Zufallsschlüssel (z. B. `node -e "console.log(require('crypto').randomBytes(24).toString('base64url'))"`)
    - `eingang`: lokaler Pfad des synchronisierten Ordners BTB-Eingang
-3. `projekte.json` anlegen (Liste der aktiven Projekte aus der WIKI-Liste „Projekte“, Format `[{"nr":"2607","name":"Ten Brinke EDEKA Krefeld"}, …]`)
+3. `projekte.json` anlegen (Liste der aktiven Projekte aus der WIKI-Liste „Projekte“, Format `[{"nr":"2601","name":"Musterbaustelle Musterstadt"}, …]`)
    und bei neuen Projekten aktuell halten.
 4. Start: `pm2 start C:\Claude\btb-app\empfang\server.js --name btb-empfang` und `pm2 save`
    Test: `http://127.0.0.1:8787/gesund` → `{"ok":true}`
