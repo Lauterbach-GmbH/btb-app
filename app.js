@@ -27,15 +27,22 @@ async function holen(url){
 /* Mit QR-Code aus der Plantafel zusätzlich: &wer=<Trupp-Kürzel>&name=<Name> – dann ist „Ich bin“ schon gewählt */
 (function(){const h=location.hash,g=k=>{const m=h.match(new RegExp('[#&]'+k+'=([^&]+)'));return m?decodeURIComponent(m[1]):'';};const m=g('setup');
   if(m){try{ls.set('btb-api',atob(m));}catch(e){}
-    const w=g('wer');if(w){if(w!==ls.get('btb-wer','')){ls.set('btb-plan',[]);}ls.set('btb-wer',w);ls.set('btb-wer-name',g('name')||w);}
+    const w=g('wer');if(w){if(w!==ls.get('btb-wer','')){ls.set('btb-plan',[]);}ls.set('btb-wer-name-alt',ls.get('btb-wer-name',''));ls.set('btb-wer',w);ls.set('btb-wer-name',g('name')||w);}
     history.replaceState(null,'',location.pathname);}})();
 const API=()=>ls.get('btb-api','')||(window.BTB_CONFIG&&BTB_CONFIG.api)||'';
 
 let settings=Object.assign({mail:'info@lauterbach-im.de',projekte:''},ls.get('btb-settings',{}));
 
+/* Name des eingerichteten Monteurs („Ich bin“) – kommt aus der Plantafel (Trupps), bei Kolonnen/Subs nicht */
+function werName(){const id=ls.get('btb-wer','');if(!id)return '';const x=ls.get('btb-ressourcen',[]).find(v=>v.id===id);
+  return x&&x.typ==='kolonne'?'':ls.get('btb-wer-name','');}
+function nameEintragen(alt){   // leeres Feld oder alter Monteur-Name → aktuellen Namen eintragen
+  const n=werName();if(!n)return;const f=$('blName');
+  if(!r.blName.trim()||(alt&&r.blName===alt)){r.blName=n;f.value=n;f.classList.remove('invalid');save();}
+}
 function blank(){return{id:Date.now().toString(36)+Math.random().toString(36).slice(2,6),projekt:'',projektNr:'',datum:today(),
   ma:[{name:'',std:''},{name:'',std:''}],sonder:'nein',sonderText:'',material:[{menge:'',text:''}],fragen:'',fotos:[],
-  blName:ls.get('btb-bl',''),kdName:'',sigBL:'',sigKD:''}}
+  blName:werName()||ls.get('btb-bl',''),kdName:'',sigBL:'',sigKD:''}}
 let r=blank();
 
 /* ---------- Dialoge ---------- */
@@ -351,7 +358,9 @@ let planFehler='';
 async function loadMonteure(){
   if(!API())return null;
   try{const res=await holen(apiUrl('aktion=monteure'));if(!res.ok)throw new Error('HTTP '+res.status);
-    const d=await leseJson(res);if(!d||!Array.isArray(d.ressourcen))throw new Error('Antwort ohne Plan');ls.set('btb-ressourcen',d.ressourcen);planFehler='';ls.set('btb-plan-stand',new Date().toISOString());return d;}
+    const d=await leseJson(res);if(!d||!Array.isArray(d.ressourcen))throw new Error('Antwort ohne Plan');ls.set('btb-ressourcen',d.ressourcen);planFehler='';
+    {const ich=d.ressourcen.find(v=>v.id===WER()),alt=ls.get('btb-wer-name','');   // Name in der Plantafel geändert (z. B. Nachname ergänzt) → übernehmen
+      if(ich&&ich.name&&ich.name!==alt){ls.set('btb-wer-name-alt',alt);ls.set('btb-wer-name',ich.name);}}ls.set('btb-plan-stand',new Date().toISOString());return d;}
   catch(e){planFehler=navigator.onLine===false?'offline':(e&&e.message)||'keine Verbindung';return null;}   /* offline: letzter Stand bleibt */
 }
 const tagPlus=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
@@ -359,7 +368,7 @@ async function loadPlan(){
   if(!API()||!WER()){renderPlan();return;}
   const d=await loadMonteure();
   if(d){const von=tagPlus(-1),bis=tagPlus(13);plan=((d.plaene||{})[WER()]||[]).filter(e=>e.datum>=von&&e.datum<=bis);ls.set('btb-plan',plan);}
-  renderPlan();applyPlan();
+  renderPlan();applyPlan();nameEintragen(ls.get('btb-wer-name-alt',''));
 }
 const PART={bau:'Baustelle',wartung:'Wartung',service:'Service',abw:'frei'};
 function planTitel(e){return e.art==='abw'?T(e.titel):e.titel;}
@@ -427,7 +436,7 @@ $('verlaufListe').addEventListener('click',async e=>{
 $('mSettings').onclick=()=>{$('dlgMenu').close();$('sMail').value=settings.mail;$('sProjekte').value=settings.projekte;
   $('sApiInfo').textContent=T(API()?'✓ Automatisches Senden ans Büro ist eingerichtet.':'Automatisches Senden ist noch nicht eingerichtet (Einrichtungs-Link vom Büro öffnen).');loadWer();$('dlgSettings').showModal();};
 $('sSave').onclick=()=>{settings={mail:$('sMail').value.trim()||'info@lauterbach-im.de',projekte:$('sProjekte').value};ls.set('btb-settings',settings);
-  const w=$('sWer');if(w.value!==WER()){ls.set('btb-wer',w.value);ls.set('btb-wer-name',w.value?w.options[w.selectedIndex].text:'');plan=[];ls.set('btb-plan',[]);loadPlan();}
+  const w=$('sWer');if(w.value!==WER()){ls.set('btb-wer-name-alt',ls.get('btb-wer-name',''));ls.set('btb-wer',w.value);ls.set('btb-wer-name',w.value?w.options[w.selectedIndex].text:'');plan=[];ls.set('btb-plan',[]);loadPlan();}
   $('dlgSettings').close();};
 
 /* ---------- Start ---------- */
