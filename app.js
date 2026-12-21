@@ -24,11 +24,24 @@ async function holen(url){
   return r;
 }
 /* Einrichtungs-Link: …#setup=<base64 der Ablauf-Adresse> */
-/* Mit QR-Code aus der Plantafel zusätzlich: &wer=<Trupp-Kürzel>&name=<Name> – dann ist „Ich bin“ schon gewählt */
+/* Mit QR-Code aus der Plantafel zusätzlich: &wer=<Trupp-Kürzel>&name=<Name> – dann ist „Ich bin“ schon gewählt.
+   Die Einrichtung bleibt in der Adresse stehen: Ein Symbol auf dem Home-Bildschirm (iPhone) hat einen eigenen, leeren Speicher
+   und startet mit genau dieser Adresse – so ist es gleich eingerichtet. */
 (function(){const h=location.hash,g=k=>{const m=h.match(new RegExp('[#&]'+k+'=([^&]+)'));return m?decodeURIComponent(m[1]):'';};const m=g('setup');
-  if(m){try{ls.set('btb-api',atob(m));}catch(e){}
-    const w=g('wer');if(w){if(w!==ls.get('btb-wer','')){ls.set('btb-plan',[]);}ls.set('btb-wer-name-alt',ls.get('btb-wer-name',''));ls.set('btb-wer',w);ls.set('btb-wer-name',g('name')||w);}
-    history.replaceState(null,'',location.pathname);}})();
+  if(m){let api='';try{api=atob(m);}catch(e){}
+    const neu=!!api&&api!==ls.get('btb-api','');if(api)ls.set('btb-api',api);
+    const w=g('wer');
+    if(w&&(neu||!ls.get('btb-wer',''))){if(w!==ls.get('btb-wer','')){ls.set('btb-plan',[]);}ls.set('btb-wer-name-alt',ls.get('btb-wer-name',''));ls.set('btb-wer',w);ls.set('btb-wer-name',g('name')||w);}
+  }
+  adresseMerken();
+  // iPhone: ohne Manifest nimmt „Zum Home-Bildschirm“ die aktuelle Adresse samt Einrichtung (Android teilt den Speicher, braucht das nicht)
+  if(/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1)){const l=document.querySelector('link[rel=manifest]');if(l)l.remove();}
+})();
+function adresseMerken(){   // aktuelle Einrichtung in die Adresse schreiben (für „Zum Home-Bildschirm“)
+  const api=ls.get('btb-api','');if(!api)return;const w=ls.get('btb-wer','');
+  const h='#setup='+encodeURIComponent(btoa(api))+(w?'&wer='+encodeURIComponent(w)+'&name='+encodeURIComponent(ls.get('btb-wer-name','')):'');
+  if(location.hash!==h)history.replaceState(null,'',location.pathname+location.search+h);
+}
 const API=()=>ls.get('btb-api','')||(window.BTB_CONFIG&&BTB_CONFIG.api)||'';
 
 let settings=Object.assign({mail:'info@lauterbach-im.de',projekte:''},ls.get('btb-settings',{}));
@@ -360,7 +373,7 @@ async function loadMonteure(){
   try{const res=await holen(apiUrl('aktion=monteure'));if(!res.ok)throw new Error('HTTP '+res.status);
     const d=await leseJson(res);if(!d||!Array.isArray(d.ressourcen))throw new Error('Antwort ohne Plan');ls.set('btb-ressourcen',d.ressourcen);planFehler='';
     {const ich=d.ressourcen.find(v=>v.id===WER()),alt=ls.get('btb-wer-name','');   // Name in der Plantafel geändert (z. B. Nachname ergänzt) → übernehmen
-      if(ich&&ich.name&&ich.name!==alt){ls.set('btb-wer-name-alt',alt);ls.set('btb-wer-name',ich.name);}}ls.set('btb-plan-stand',new Date().toISOString());return d;}
+      if(ich&&ich.name&&ich.name!==alt){ls.set('btb-wer-name-alt',alt);ls.set('btb-wer-name',ich.name);adresseMerken();}}ls.set('btb-plan-stand',new Date().toISOString());return d;}
   catch(e){planFehler=navigator.onLine===false?'offline':(e&&e.message)||'keine Verbindung';return null;}   /* offline: letzter Stand bleibt */
 }
 const tagPlus=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
@@ -436,7 +449,7 @@ $('verlaufListe').addEventListener('click',async e=>{
 $('mSettings').onclick=()=>{$('dlgMenu').close();$('sMail').value=settings.mail;$('sProjekte').value=settings.projekte;
   $('sApiInfo').textContent=T(API()?'✓ Automatisches Senden ans Büro ist eingerichtet.':'Automatisches Senden ist noch nicht eingerichtet (Einrichtungs-Link vom Büro öffnen).');loadWer();$('dlgSettings').showModal();};
 $('sSave').onclick=()=>{settings={mail:$('sMail').value.trim()||'info@lauterbach-im.de',projekte:$('sProjekte').value};ls.set('btb-settings',settings);
-  const w=$('sWer');if(w.value!==WER()){ls.set('btb-wer-name-alt',ls.get('btb-wer-name',''));ls.set('btb-wer',w.value);ls.set('btb-wer-name',w.value?w.options[w.selectedIndex].text:'');plan=[];ls.set('btb-plan',[]);loadPlan();}
+  const w=$('sWer');if(w.value!==WER()){ls.set('btb-wer-name-alt',ls.get('btb-wer-name',''));ls.set('btb-wer',w.value);ls.set('btb-wer-name',w.value?w.options[w.selectedIndex].text:'');adresseMerken();plan=[];ls.set('btb-plan',[]);loadPlan();}
   $('dlgSettings').close();};
 
 /* ---------- Start ---------- */
