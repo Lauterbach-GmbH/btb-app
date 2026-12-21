@@ -449,4 +449,18 @@ $('sSave').onclick=()=>{settings={mail:$('sMail').value.trim()||'info@lauterbach
   addEventListener('btb-lang',()=>{renderPlan();renderMa();renderMat();renderFotos();showProjekt();updateInfo();updateSum();});
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
+
+/* ---------- Auf den Startbildschirm ---------- */
+{
+  const eigen=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  const ios=/iphone|ipad|ipod/i.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const zeig=t=>{if(eigen||ls.get('btb-install-zu',0)>Date.now())return;$('installText').textContent=t;$('installCard').hidden=false;};
+  let ev=null;
+  addEventListener('beforeinstallprompt',e=>{e.preventDefault();ev=e;$('installBtn').hidden=false;zeig(T('Dann öffnet sie sich wie jede andere App mit einem Tipp aufs Symbol.'));});
+  $('installBtn').onclick=async()=>{if(!ev)return;ev.prompt();const x=await ev.userChoice;ev=null;if(x.outcome==='accepted')$('installCard').hidden=true;};
+  $('installZu').onclick=()=>{ls.set('btb-install-zu',Date.now()+7*864e5);$('installCard').hidden=true;};
+  addEventListener('appinstalled',()=>$('installCard').hidden=true);
+  if(ios)zeig(T('Unten auf das Teilen-Symbol (Viereck mit Pfeil nach oben) tippen, dann „Zum Home-Bildschirm“.'));
+  else setTimeout(()=>{if(!ev)zeig(T('Oben rechts auf ⋮ tippen, dann „Zum Startbildschirm hinzufügen“ oder „App installieren“.'));},2500);
+}
 }
