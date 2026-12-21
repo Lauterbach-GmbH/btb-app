@@ -2,7 +2,7 @@
 
 Web-App für Handy und Tablet: Monteure erfassen den Bau-Tagesbericht (Baustelle, Mitarbeiter/Stunden,
 Sonderarbeiten, Material, Klärungspunkte, Fotos, Unterschriften), die App macht daraus ein PDF im Layout
-des Papier-Vordrucks und schickt es automatisch ins Büro. Deutsch und Polnisch, funktioniert auch ohne Netz.
+des Papier-Vordrucks und schickt es automatisch ins Büro. Deutsch, Polnisch und Slowakisch, funktioniert auch ohne Netz.
 
 - **App:** liegt im Hauptordner, wird über GitHub Pages ausgeliefert (`https://lauterbach-gmbh.github.io/btb-app/`).
 - **Empfang:** Ordner `empfang/`, läuft auf dem Claude-PC (siehe unten).
