@@ -19,7 +19,9 @@
     for(const r of d.ressourcen||[])plaene[r.id]=[];
     for(const e of (d.einsaetze||[]).filter(e=>e.datum>=von&&e.datum<=bis).sort((a,b)=>a.datum.localeCompare(b.datum)))
       if(plaene[e.res])plaene[e.res].push({datum:e.datum,art:e.art,mann:e.mann,notiz:e.notiz||'',...titel(e)});
-    return{stand:new Date().toISOString(),ressourcen:(d.ressourcen||[]).map(r=>({id:r.id,name:r.name,typ:r.typ})),plaene};
+    const gesehen=new Set(),bst=[];   // Baustellenliste für die Auswahl in der App (falls der Flow projekte.json nicht liefert)
+    for(const p of projekte)if(p&&p.nr&&!gesehen.has(p.nr)){gesehen.add(p.nr);bst.push({nr:p.nr,name:p.name||''});}
+    return{stand:new Date().toISOString(),projekte:bst,ressourcen:(d.ressourcen||[]).map(r=>({id:r.id,name:r.name,typ:r.typ})),plaene};
   }
   if(typeof module==='object'&&module.exports)module.exports={monteureDaten};else root.monteureDaten=monteureDaten;
 })(this);

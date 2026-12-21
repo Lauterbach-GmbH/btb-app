@@ -140,8 +140,8 @@ async function loadProjekte(){
     const url=api?api+(api.includes('?')?'&':'?')+'aktion=projekte':'projekte.json';
     const res=await holen(url);if(!res.ok)throw 0;
     const data=await leseJson(res);if(!data)throw 0;const list=(Array.isArray(data)?data:data.projekte||[]).map(p=>({nr:String(p.nr||p.Projektnummer||'').trim(),name:String(p.name||p.Projektname||p.Title||'').trim()})).filter(p=>p.nr||p.name);
-    if(list.length){projekte=list;ls.set('btb-projekte-cache',list);}
-  }catch(e){/* offline: letzte Liste bleibt */}
+    if(list.length){projekte=list;ls.set('btb-projekte-cache',list);ls.set('btb-projekte-flow',true);}else ls.set('btb-projekte-flow',false);
+  }catch(e){ls.set('btb-projekte-flow',false);/* offline: letzte Liste bleibt */}
 }
 function allProjekte(){
   const extra=settings.projekte.split('\n').map(s=>s.trim()).filter(Boolean).map(s=>{const m=s.match(/^(\d{4})\s*[_\-–]?\s*(.*)$/);return m?{nr:m[1],name:m[2]}:{nr:'',name:s}});
@@ -372,6 +372,8 @@ async function loadMonteure(){
   if(!API())return null;
   try{const res=await holen(apiUrl('aktion=monteure'));if(!res.ok)throw new Error('HTTP '+res.status);
     const d=await leseJson(res);if(!d||!Array.isArray(d.ressourcen))throw new Error('Antwort ohne Plan');ls.set('btb-ressourcen',d.ressourcen);planFehler='';
+    if(Array.isArray(d.projekte)&&d.projekte.length&&!ls.get('btb-projekte-flow',false)){   // Baustellen aus der Plan-Datei, wenn die eigene Abfrage nichts bringt
+      projekte=d.projekte.map(p=>({nr:String(p.nr||''),name:String(p.name||'')}));ls.set('btb-projekte-cache',projekte);}
     {const ich=d.ressourcen.find(v=>v.id===WER()),alt=ls.get('btb-wer-name','');   // Name in der Plantafel geändert (z. B. Nachname ergänzt) → übernehmen
       if(ich&&ich.name&&ich.name!==alt){ls.set('btb-wer-name-alt',alt);ls.set('btb-wer-name',ich.name);adresseMerken();}}ls.set('btb-plan-stand',new Date().toISOString());return d;}
   catch(e){planFehler=navigator.onLine===false?'offline':(e&&e.message)||'keine Verbindung';return null;}   /* offline: letzter Stand bleibt */
