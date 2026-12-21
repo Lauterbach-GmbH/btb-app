@@ -447,7 +447,14 @@ $('sSave').onclick=()=>{settings={mail:$('sMail').value.trim()||'info@lauterbach
   btbApplyLang();toForm();loadProjekte();flush();renderPlan();loadPlan();
   $('btnLang').onclick=()=>btbSetLang({de:'pl',pl:'sk',sk:'de'}[btbLang()]||'de');   // DE → PL → SK → DE
   addEventListener('btb-lang',()=>{renderPlan();renderMa();renderMat();renderFotos();showProjekt();updateInfo();updateSum();});
-  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+  if('serviceWorker' in navigator&&location.protocol==='https:'){
+    // neue Version: beim Öffnen prüfen und dann einmal neu laden (Entwurf ist gespeichert)
+    const hatte=!!navigator.serviceWorker.controller;let neu=false;
+    navigator.serviceWorker.addEventListener('controllerchange',()=>{if(hatte&&!neu){neu=true;clearTimeout(saveT);Promise.resolve(DB.set('draft',r)).catch(()=>{}).then(()=>location.reload());}});
+    navigator.serviceWorker.register('sw.js').then(reg=>{
+      document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')reg.update().catch(()=>{});});
+    }).catch(()=>{});
+  }
 })();
 
 /* ---------- Auf den Startbildschirm ---------- */
