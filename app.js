@@ -445,7 +445,7 @@ $('sSave').onclick=()=>{settings={mail:$('sMail').value.trim()||'info@lauterbach
   const d=await DB.get('draft');if(d&&d.id)r=Object.assign(blank(),d);
   if(r.datum!==today()&&!r.ma.some(m=>m.name||m.std)&&!r.fotos.length)r.datum=today();
   btbApplyLang();toForm();loadProjekte();flush();renderPlan();loadPlan();
-  $('btnLang').onclick=()=>btbSetLang({de:'pl',pl:'sk',sk:'de'}[btbLang()]||'de');   // DE → PL → SK → DE
+  $('langBar').onclick=e=>{const b=e.target.closest('[data-lang]');if(b)btbSetLang(b.dataset.lang);};
   addEventListener('btb-lang',()=>{renderPlan();renderMa();renderMat();renderFotos();showProjekt();updateInfo();updateSum();});
   if('serviceWorker' in navigator&&location.protocol==='https:'){
     // neue Version: beim Öffnen prüfen und dann einmal neu laden (Entwurf ist gespeichert)

@@ -210,7 +210,7 @@ const DICT={pl:PL,sk:SK};
 const orig=new WeakMap();
 function walk(root){
   const tw=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;
-  while(n=tw.nextNode()){if(n.parentElement.closest('script,style,#projektTxt,#draftInfo,#planHeute,#planWoche,#planWer,#sWer,#outboxInfo,#sendFile,#micLive,#pListe,#verlaufListe,#msgText,datalist'))continue;
+  while(n=tw.nextNode()){if(n.parentElement.closest('script,style,#projektTxt,#draftInfo,#planHeute,#planWoche,#planWer,#sWer,#outboxInfo,#sendFile,#micLive,#pListe,#verlaufListe,#msgText,#langBar,datalist'))continue;
     if(!orig.has(n))orig.set(n,n.nodeValue);const o=orig.get(n),k=o.trim();if(!k)continue;
     const t=tr(k);n.nodeValue=o.replace(k,t);}
   root.querySelectorAll('[placeholder],[aria-label]').forEach(el=>{
@@ -219,6 +219,6 @@ function walk(root){
       const o=el.getAttribute(key);el.setAttribute(a,tr(o));});
   });
 }
-window.btbApplyLang=()=>{document.documentElement.lang=lang;walk(document.body);const b=document.getElementById('btnLang');if(b)b.textContent=lang.toUpperCase();document.title=T('Bau-Tagesbericht');};
+window.btbApplyLang=()=>{document.documentElement.lang=lang;walk(document.body);document.querySelectorAll('#langBar [data-lang]').forEach(b=>b.classList.toggle('on',b.dataset.lang===lang));document.title=T('Bau-Tagesbericht');};
 window.btbSetLang=l=>{lang=l;try{localStorage.setItem('btb-lang',l)}catch(e){}btbApplyLang();window.dispatchEvent(new Event('btb-lang'));};
 })();
