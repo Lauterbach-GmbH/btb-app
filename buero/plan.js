@@ -102,6 +102,10 @@ const M365={cfg:null,app:null,konto:null,drive:null,etag:null,
       const it=await r.json(),t=(await (await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'})).text()).replace(/^\uFEFF/,'').trim();
       return /^https:\/\/\S+$/.test(t)?t:'';}catch(e){return '';}
   },
+  async appAdresseSpeichern(v){
+    const r=await this.g(`/drives/${await this.laufwerk()}/root:/${this.pfad('app-adresse.txt')}:/content`,{method:'PUT',headers:{'Content-Type':'text/plain'},body:v});
+    if(!r.ok)throw new Error(String(r.status));
+  },
   abmelden(){localStorage.removeItem('plan-m365');if(this.app&&this.konto)this.app.logoutRedirect({account:this.konto});else location.reload();}
 };
 
@@ -479,7 +483,7 @@ function renderTrupps(){
       <td><select data-k="gewerk">${[['L','Lüftung'],['HS','Heizung/Sanitär'],['alle','alle']].map(([v,t])=>`<option value="${v}" ${r.gewerk===v?'selected':''}>${t}</option>`).join('')}</select></td>
       <td class="num"><input type="number" min="1" max="40" data-k="mann" value="${r.mann}"></td><td><input data-k="notiz" value="${esc(r.notiz||'')}"></td>
       <td class="muted small">${esc(r.id)}</td>
-      <td>${r.typ==='eigen'?`<button type="button" data-qr="${r.id}" title="QR-Code zum Einrichten der App">📱 einrichten</button>`:''}</td>
+      <td>${r.typ==='eigen'&&Store.mode==='m365'?`<button type="button" data-qr="${r.id}" title="QR-Code zum Einrichten der App">📱 einrichten</button>`:''}</td>
       <td><button type="button" data-up="${r.id}" title="nach oben">▲</button> <button type="button" class="danger" data-delr="${r.id}">✕</button></td></tr>`).join('');
   const ge=D.geaendert&&D.geaendert.wann?` · zuletzt ${new Date(D.geaendert.wann).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}${D.geaendert.wer?' von '+esc(D.geaendert.wer):''}`:'';
   $('datenInfo').innerHTML={m365:`Gespeichert in SharePoint (${esc((M365.cfg.ordner||'Planung')+'/plan.json')}) · Stand ${D.rev||0}${ge} <button type="button" id="abmelden" class="ghost">Abmelden</button>`,
@@ -501,8 +505,15 @@ function zeigeQr(r){
   $('qrTitel').textContent='Handy einrichten: '+r.name;const b=$('qrBtns');b.innerHTML='';
   const knopf=(t,f,cls)=>{const x=document.createElement('button');x.type='button';x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x);};
   if(!APP_ADR){
-    $('qrInhalt').innerHTML=`<p>Die Adresse für die App fehlt noch.</p><p class="muted">Der Claude-PC legt sie als <b>app-adresse.txt</b> in „${esc(M365.cfg?M365.cfg.ordner:'Planung')}“ ab. Danach die Seite neu laden.</p>`;
-    knopf('Schließen',()=>$('dlgQr').close(),'primary');$('dlgQr').showModal();return;}
+    $('qrInhalt').innerHTML=`<p><b>Einmalig:</b> die Adresse des Flows hier einfügen.</p>
+      <ol class="small"><li>Power Automate → Flow „BTB-App“ → <b>Bearbeiten</b></li><li>Oberster Schritt „Wenn eine HTTP-Anforderung empfangen wird“ → bei <b>HTTP-URL</b> auf das Kopier-Symbol</li><li>Hier ins Feld klicken und einfügen (Cmd+V)</li></ol>
+      <input id="qrAdr" placeholder="https://…" style="width:100%" autocomplete="off">
+      <p class="muted small">Wird nur in SharePoint („${esc(M365.cfg?M365.cfg.ordner:'Planung')}/app-adresse.txt“) gespeichert – danach gibt es für jeden Monteur den QR-Code.</p>`;
+    knopf('Abbrechen',()=>$('dlgQr').close());
+    knopf('Speichern',async()=>{const v=$('qrAdr').value.trim();
+      if(!/^https:\/\/\S+sig=\S+$/.test(v))return toast('Das ist nicht die Flow-Adresse – sie beginnt mit https:// und enthält „sig=“','err');
+      try{await M365.appAdresseSpeichern(v);APP_ADR=v;toast('Gespeichert');zeigeQr(r);}catch(e){toast('Speichern ging nicht: '+e.message,'err');}},'primary');
+    if(!$('dlgQr').open)$('dlgQr').showModal();setTimeout(()=>$('qrAdr').focus(),50);return;}
   const link=appLink(r),q=qrcode(0,'L');q.addData(link);q.make();
   $('qrInhalt').innerHTML=`<div class="qrbild">${q.createSvgTag({cellSize:4,margin:2,scalable:true})}</div>
     <ol class="small"><li>${esc(r.name)} öffnet am Handy die <b>Kamera</b> und hält sie auf den Code.</li><li>Auf den Link tippen – die App öffnet sich und ist fertig eingerichtet.</li><li>Im Browser-Menü <b>„Zum Startbildschirm hinzufügen“</b>, dann ist sie wie eine normale App da.</li></ol>`;
@@ -510,7 +521,7 @@ function zeigeQr(r){
   knopf('Per WhatsApp senden',()=>window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank'));
   knopf('Link kopieren',async()=>{try{await navigator.clipboard.writeText(link);toast('Link kopiert');}catch(e){toast('Kopieren ging nicht','err');}});
   knopf('Schließen',()=>$('dlgQr').close(),'primary');
-  $('dlgQr').showModal();
+  if(!$('dlgQr').open)$('dlgQr').showModal();
 }
 $('rTab').addEventListener('click',e=>{const t=e.target.closest('[data-qr]');if(t)zeigeQr(res(t.dataset.qr));});
 $('rNeu').onclick=()=>{let id;do{id='r'+Math.random().toString(36).slice(2,6);}while(res(id));D.ressourcen.push({id,name:'Neu',typ:'eigen',gewerk:'alle',mann:1});commit();};

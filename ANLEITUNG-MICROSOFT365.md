@@ -124,8 +124,8 @@ Die Seite rechnet nur im Browser und speichert nichts. Sie erzeugt zwei Links:
 
 Im Code und im öffentlichen Repo stehen keine Firmendaten. Alles steckt nur in diesen Links.
 
-**Einfacher für die Handys (ohne Kopieren):** Die Flow-Adresse als einzige Zeile in eine Datei `app-adresse.txt` im Planungsordner legen
-(das kann der Flow-Besitzer bzw. der Claude-PC tun). Dann zeigt die Plantafel unter **Trupps** bei jedem eigenen Monteur den Knopf
+**Einfacher für die Handys:** In der Plantafel unter **Trupps** auf „📱 einrichten“ klicken und beim ersten Mal die Flow-Adresse
+einmal einfügen (sie wird als `app-adresse.txt` im Planungsordner gespeichert). Dann zeigt die Plantafel unter **Trupps** bei jedem eigenen Monteur den Knopf
 **„📱 einrichten“** mit einem QR-Code. Der Monteur scannt ihn mit der Handy-Kamera – die App ist eingerichtet und „Ich bin“ schon gewählt.
 Für Monteure außer Haus gibt es daneben „Per WhatsApp senden“. Die Datei liegt nur im SharePoint, nicht im Repo.
 
