@@ -185,7 +185,7 @@ const cap=s=>s?s[0].toUpperCase()+s.slice(1):s;
 function startMic(target,btn){
   if(!SR){msg(T('Diktieren geht in diesem Browser nicht.\n\nTipp: Auf der Tastatur ist ein Mikrofon-Symbol – damit kann man in jedes Feld sprechen.'));return;}
   micTarget=target;micText='';$('micLive').textContent='';
-  rec=new SR();rec.lang=btbLang()==='pl'?'pl-PL':'de-DE';rec.interimResults=true;rec.continuous=true;
+  rec=new SR();rec.lang={pl:'pl-PL',sk:'sk-SK'}[btbLang()]||'de-DE';rec.interimResults=true;rec.continuous=true;
   let finals=[];
   rec.onresult=e=>{let interim='';for(let i=e.resultIndex;i<e.results.length;i++){const t=e.results[i][0].transcript;if(e.results[i].isFinal)finals.push(t.trim());else interim+=t;}
     $('micLive').textContent=[...finals,interim].join(target==='material'?'\n':' ');};
@@ -445,7 +445,7 @@ $('sSave').onclick=()=>{settings={mail:$('sMail').value.trim()||'info@lauterbach
   const d=await DB.get('draft');if(d&&d.id)r=Object.assign(blank(),d);
   if(r.datum!==today()&&!r.ma.some(m=>m.name||m.std)&&!r.fotos.length)r.datum=today();
   btbApplyLang();toForm();loadProjekte();flush();renderPlan();loadPlan();
-  $('btnLang').onclick=()=>btbSetLang(btbLang()==='pl'?'de':'pl');
+  $('btnLang').onclick=()=>btbSetLang({de:'pl',pl:'sk',sk:'de'}[btbLang()]||'de');   // DE → PL → SK → DE
   addEventListener('btb-lang',()=>{renderPlan();renderMa();renderMat();renderFotos();showProjekt();updateInfo();updateSum();});
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 })();
