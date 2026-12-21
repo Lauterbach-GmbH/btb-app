@@ -97,6 +97,11 @@ const M365={cfg:null,app:null,konto:null,drive:null,etag:null,
       return (Array.isArray(j)?j:j.projekte||[]).filter(p=>p&&p.nr).map(p=>({nr:String(p.nr),name:p.name||'',ort:p.ort||''}));}
     catch(e){console.warn('projekte.json',e);return [];}
   },
+  async pds(){   // wartungen-pds.json: Wartungen aus PDS, legt der Claude-PC ab
+    try{const r=await this.g(`/drives/${await this.laufwerk()}/root:/${this.pfad('wartungen-pds.json')}`);if(!r.ok)return null;
+      const it=await r.json(),t=(await (await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'})).text()).replace(/^\uFEFF/,'');
+      const j=JSON.parse(t);return j&&Array.isArray(j.wartungen)?j:null;}catch(e){console.warn('wartungen-pds.json',e);return null;}
+  },
   async appAdresse(){   // app-adresse.txt im selben Ordner: nur die Flow-Adresse, sonst nichts
     try{const r=await this.g(`/drives/${await this.laufwerk()}/root:/${this.pfad('app-adresse.txt')}`);if(!r.ok)return '';
       const it=await r.json(),t=(await (await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'})).text()).replace(/^\uFEFF/,'').trim();
@@ -144,9 +149,31 @@ const Store={mode:'muster',fehler:'',
 };
 function commit(){render();Store.save();}
 const res=id=>D.ressourcen.find(r=>r.id===id);
-let LISTE=[],APP_ADR='';   // APP_ADR: Adresse des Flows aus app-adresse.txt (legt der Claude-PC ab)   // alle Baustellen aus projekte.json (auch ohne Bauablaufplan)
+let LISTE=[],APP_ADR='';   // LISTE: alle Baustellen aus projekte.json · APP_ADR: Flow-Adresse aus app-adresse.txt
 const proj=nr=>D.projekte.find(p=>p.nr===nr)||LISTE.find(p=>p.nr===nr);
 const wart=id=>D.wartungen.find(w=>w.id===id);
+/* Abgleich mit PDS: neue Wartungen dazu, Stammdaten aktualisieren, Fälligkeit nur nach vorne (in der Plantafel „erledigt“ bleibt erledigt).
+   Nichts wird gelöscht; was in PDS fehlt, bekommt einen Hinweis. Status und Bemerkung aus der Plantafel bleiben. */
+function pdsAbgleich(j){
+  if(!j||!j.stand||(D.pdsStand&&D.pdsStand>=j.stand))return null;
+  const mon=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})/);return m?`${m[1]}-${m[2]}`:'';};
+  const da=new Set();let neu=0,akt=0;
+  for(const x of j.wartungen){
+    const key=String(x.pds||'').trim();if(!key)continue;da.add(key);
+    const f=mon(x.faellig),iv=[3,4,6,12,24].includes(+x.intervall)?+x.intervall:12;
+    let w=D.wartungen.find(v=>v.pds===key);
+    if(!w){D.wartungen.push({id:uid(),pds:key,kunde:x.kunde||'',objekt:x.objekt||'',ort:x.ort||'',adresse:x.adresse||'',faellig:f,intervall:iv,
+      status:f?'offen':'neu',bemerkung:x.bemerkung||'',letzte:x.letzte||''});neu++;continue;}
+    const vorher=JSON.stringify(w);
+    for(const k of ['kunde','objekt','ort','adresse'])if(x[k])w[k]=x[k];
+    if(x.intervall)w.intervall=iv;if(x.letzte&&(!w.letzte||x.letzte>w.letzte))w.letzte=x.letzte;
+    if(f&&(!w.faellig||f>w.faellig))w.faellig=f;
+    if(w.pdsFehlt)delete w.pdsFehlt;
+    if(JSON.stringify(w)!==vorher)akt++;
+  }
+  let weg=0;for(const w of D.wartungen)if(w.pds&&!da.has(w.pds)&&!w.pdsFehlt&&w.status!=='gekuendigt'){w.pdsFehlt=true;weg++;}
+  D.pdsStand=j.stand;return{neu,akt,weg};
+}
 const serv=id=>D.service.find(s=>s.id===id);
 const ABW=['Urlaub','Krank','Berufsschule','Überstundenabbau','Sonstiges'];
 
@@ -430,7 +457,7 @@ function renderWartung(){
       <td><select data-k="intervall">${[3,4,6,12,24].map(m=>`<option value="${m}" ${+w.intervall===m?'selected':''}>${m===12?'jährlich':m===24?'2 Jahre':m+' Mon.'}</option>`).join('')}</select></td>
       <td><select data-k="status" class="st st-${w.status}">${Object.entries(ST).map(([k,t])=>`<option value="${k}" ${w.status===k?'selected':''}>${t}</option>`).join('')}</select></td>
       <td>${e?`<a href="#" data-gehe="${e}">${tag(e)}</a>`:'–'}</td>
-      <td><input data-k="bemerkung" value="${esc(w.bemerkung||'')}"></td>
+      <td><input data-k="bemerkung" value="${esc(w.bemerkung||'')}">${w.pdsFehlt?'<small class="muted" title="Steht in der letzten PDS-Liste nicht mehr – gekündigt?">⚠ nicht mehr in PDS</small>':''}</td>
       <td style="white-space:nowrap"><button type="button" data-done="${w.id}" title="Wartung gemacht: nächste Fälligkeit setzen">✓ erledigt</button> <button type="button" class="danger" data-delw="${w.id}" title="Zeile löschen">✕</button></td></tr>`;}).join('')
     +(list.length?'':'<tr><td colspan="9" class="muted" style="padding:16px">Keine Einträge.</td></tr>');
 }
@@ -539,7 +566,10 @@ function render(){
 (async()=>{
   D=await Store.load();render();
   // andere Büro-Rechner: alle 30 s neuen Stand holen, wenn gerade nichts offen ist
-  if(Store.mode==='m365'){[LISTE,APP_ADR]=await Promise.all([M365.liste(),M365.appAdresse()]);render();M365.monteure(D);}   // Monteur-Datei täglich frisch halten, auch ohne Änderung
+  if(Store.mode==='m365'){let pds;[LISTE,APP_ADR,pds]=await Promise.all([M365.liste(),M365.appAdresse(),M365.pds()]);
+    const erg=pdsAbgleich(pds);
+    if(erg){commit();toast(`Wartungen aus PDS abgeglichen: ${erg.neu} neu, ${erg.akt} aktualisiert${erg.weg?`, ${erg.weg} nicht mehr in PDS`:''}`);}
+    render();M365.monteure(D);}   // Monteur-Datei täglich frisch halten, auch ohne Änderung
   if(Store.mode==='server'||Store.mode==='m365')setInterval(async()=>{
     if(document.hidden||document.querySelector('dialog[open]')||document.activeElement&&document.activeElement.matches('input,select,textarea'))return;
     try{const n=await Store.neuerStand();if(n){D=n;render();}}catch(e){}

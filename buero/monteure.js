@@ -11,7 +11,7 @@
     const projekte=[...(d.projekte||[]),...((opt&&opt.liste)||[])],wartungen=d.wartungen||[],service=d.service||[];
     const titel=e=>{
       if(e.art==='bau'){const p=projekte.find(x=>x.nr===e.ref);return{titel:p?`${p.nr} ${p.name}`:e.ref,nr:p?p.nr:'',name:p?p.name:'',adresse:p?p.ort:''};}
-      if(e.art==='wartung'){const w=wartungen.find(x=>x.id===e.ref);return{titel:w?`Wartung ${w.kunde} – ${w.objekt}`:'Wartung',adresse:w?w.ort:''};}
+      if(e.art==='wartung'){const w=wartungen.find(x=>x.id===e.ref);return{titel:w?`Wartung ${w.kunde} – ${w.objekt}`:'Wartung',adresse:w?(w.adresse||w.ort):''};}
       if(e.art==='service'){const s=service.find(x=>x.id===e.ref);return{titel:s?`Service ${s.kunde}`:'Service',adresse:s?s.ort:'',problem:s?s.problem:'',kontakt:s?[s.kontakt,s.tel].filter(Boolean).join(' '):''};}
       return{titel:e.ref};
     };

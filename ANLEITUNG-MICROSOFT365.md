@@ -138,6 +138,20 @@ Für Monteure außer Haus gibt es daneben „Per WhatsApp senden“. Die Datei l
 5. Einen Test-Bericht senden. PDF und JSON müssen in `Planung/BTB-Eingang` liegen. In Power Automate den Ausführungsverlauf ansehen.
 6. Den gleichen Plan auf zwei Rechnern öffnen und auf beiden etwas ändern. Der zweite Rechner muss melden: „Jemand anderes hat den Plan gerade geändert“.
 
+## 6a. Wartungen aus PDS
+
+Der Claude-PC legt die Wartungen aus PDS als `wartungen-pds.json` in den Planungsordner:
+
+```json
+{"stand":"2026-12-21T20:00:00Z","quelle":"PDS","wartungen":[
+  {"pds":"<eindeutige Nr. aus PDS>","kunde":"…","objekt":"Anlage","ort":"Ort","adresse":"Straße, PLZ Ort",
+   "faellig":"2027-03","intervall":12,"letzte":"2026-03-14","bemerkung":"…"}]}
+```
+
+Beim nächsten Öffnen gleicht die Plantafel ab: neue Wartungen kommen dazu, Kunde/Anlage/Ort/Intervall werden aktualisiert,
+die Fälligkeit nur nach vorne. Status und Bemerkung aus der Plantafel bleiben. Gelöscht wird nichts; was in PDS fehlt,
+bekommt den Hinweis „nicht mehr in PDS“. Abgeglichen wird jede Datei nur einmal (`stand` muss neuer sein).
+
 ## 7. Was der Claude-PC dann noch tut (Auftrag per Mail)
 
 - `Planung/BTB-Eingang` ist per OneDrive synchronisiert. Neue Berichte in die Projektordner einsortieren, wie bisher.
