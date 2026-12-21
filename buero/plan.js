@@ -519,6 +519,7 @@ function zeigeQr(r){
     <ol class="small"><li>${esc(r.name)} öffnet am Handy die <b>Kamera</b> und hält sie auf den Code.</li><li>Auf den Link tippen – die App öffnet sich und ist fertig eingerichtet.</li><li>Im Browser-Menü <b>„Zum Startbildschirm hinzufügen“</b>, dann ist sie wie eine normale App da.</li></ol>`;
   const text=`Hallo ${r.name}, hier ist deine App für die Bau-Tagesberichte. Einmal antippen, dann im Menü „Zum Startbildschirm hinzufügen“:\n${link}`;
   knopf('Per WhatsApp senden',()=>window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank'));
+  knopf('Hier am PC öffnen',()=>window.open(link,'_blank'));
   knopf('Link kopieren',async()=>{try{await navigator.clipboard.writeText(link);toast('Link kopiert');}catch(e){toast('Kopieren ging nicht','err');}});
   knopf('Schließen',()=>$('dlgQr').close(),'primary');
   if(!$('dlgQr').open)$('dlgQr').showModal();
