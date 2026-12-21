@@ -115,8 +115,8 @@
         <select name="art"><option value="bau">Baustelle</option><option value="wartung">Wartung</option><option value="service">Service</option><option value="abw">Abwesend</option></select>
       </label>
     </div>
-    <label>Was<select name="ref"></select></label>
-    <label id="eFreiL" hidden>Freie Eingabe<input name="frei" placeholder="z. B. Lager aufräumen, Baustelle Firma XY in Bitburg"></label>
+    <label id="eRefL">Was<select name="ref"></select></label>
+    <label id="eTxtL" hidden>Was <small class="muted">– Nummer oder Name tippen, oder einfach frei schreiben</small><input name="was" list="eWasListe" autocomplete="off" placeholder="z. B. 2617, Osburg oder „Lager aufräumen“"><datalist id="eWasListe"></datalist></label>
     <div class="row2">
       <label>von<input type="date" name="datum" required></label>
       <label id="eBisL">bis (nur Arbeitstage)<input type="date" name="bis"></label>

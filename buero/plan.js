@@ -264,21 +264,30 @@ $('wGrid').addEventListener('click',e=>{
   const c=e.target.closest('.chip');if(c){oeffne(D.einsaetze.find(x=>x.id===c.dataset.e));return;}
   const td=e.target.closest('td.cell');if(td)oeffne(null,td.dataset.res,td.dataset.d);
 });
-const FREI='__frei__';
-function freiZeigen(){const f=$('eForm'),an=f.ref.value===FREI;$('eFreiL').hidden=!an;f.frei.required=an;}
+const TXT=a=>a==='bau'||a==='abw';   // diese Arten: ein Textfeld mit Vorschlägen statt Auswahlliste
+function vorschlaege(art){
+  if(art==='abw')return ABW.map(a=>[a,a]);
+  const nrs=new Set(D.projekte.map(p=>p.nr));
+  return [...D.projekte,...LISTE.filter(p=>!nrs.has(p.nr))].map(p=>[p.nr,`${p.nr} ${p.name}`]);
+}
 function refOptionen(art,cur){
-  const f=$('eForm');let o=[];
-  if(art==='bau'){const nrs=new Set(D.projekte.map(p=>p.nr));o=[...D.projekte,...LISTE.filter(p=>!nrs.has(p.nr))].map(p=>[p.nr,`${p.nr} ${p.name}`]);}
+  const f=$('eForm'),txt=TXT(art);
+  $('eRefL').hidden=txt;$('eTxtL').hidden=!txt;f.was.required=txt;$('eMannL').hidden=art!=='bau';
+  if(txt){const v=vorschlaege(art);
+    $('eWasListe').innerHTML=v.map(([,t])=>`<option value="${esc(t)}"></option>`).join('');
+    f.was.value=cur?((v.find(([k])=>k===cur)||[,cur])[1]):'';return;}
+  let o=[];
   if(art==='wartung')o=D.wartungen.filter(w=>w.status!=='gekuendigt'||w.id===cur).map(w=>[w.id,`${w.kunde} – ${w.objekt}, ${w.ort} (${w.faellig?'fällig '+monat(w.faellig):'neu'})`]);
   if(art==='service')o=D.service.filter(s=>s.status!=='erledigt'||s.id===cur).map(s=>[s.id,`${s.prio==1?'NOTFALL · ':''}${s.kunde}: ${s.problem.slice(0,50)}`]);
-  if(art==='abw')o=ABW.map(a=>[a,a]);
-  const frei=art==='bau'||art==='abw';
-  if(frei)o.push([FREI,'✎ freie Eingabe …']);
   f.ref.innerHTML=o.length?o.map(([v,t])=>`<option value="${esc(v)}">${esc(t)}</option>`).join(''):'<option value="">– nichts vorhanden –</option>';
-  f.frei.value='';
-  if(cur){f.ref.value=cur;if(frei&&f.ref.value!==cur){f.ref.value=FREI;f.frei.value=cur;}}
-  freiZeigen();
-  $('eMannL').hidden=art!=='bau';
+  if(cur)f.ref.value=cur;
+}
+function refAusFeld(art){   // getippter Text → Projektnummer, wenn er zu einer Baustelle passt, sonst der Text selbst
+  const t=$('eForm').was.value.trim();if(!t)return '';
+  const v=vorschlaege(art),l=t.toLowerCase();
+  const genau=v.find(([k,x])=>x.toLowerCase()===l||k.toLowerCase()===l);if(genau)return genau[0];
+  if(art==='bau'){const m=t.match(/^(\d{4})\b/);if(m&&v.some(([k])=>k===m[1]))return m[1];}
+  return t;
 }
 function oeffne(e,resId,d){
   const f=$('eForm');edit=e||null;
@@ -289,11 +298,10 @@ function oeffne(e,resId,d){
   $('dlgE').showModal();
 }
 $('eForm').art.onchange=()=>refOptionen($('eForm').art.value);
-$('eForm').ref.onchange=()=>{freiZeigen();if(!$('eFreiL').hidden)$('eForm').frei.focus();};
 $('eForm').res.onchange=()=>{const f=$('eForm');if(!edit)f.mann.value=(res(f.res.value)||{}).mann||1;};
 $('eForm').onsubmit=e=>{
-  const f=$('eForm'),ref=f.ref.value===FREI?f.frei.value.trim():f.ref.value;
-  if(!ref){e.preventDefault();toast(f.ref.value===FREI?'Bitte eintragen, was gemacht wird':'Bitte auswählen, was gemacht wird','err');return;}
+  const f=$('eForm'),ref=TXT(f.art.value)?refAusFeld(f.art.value):f.ref.value;
+  if(!ref){e.preventDefault();toast(TXT(f.art.value)?'Bitte eintragen, was gemacht wird':'Bitte auswählen, was gemacht wird','err');return;}
   const r=res(f.res.value);
   if(edit){Object.assign(edit,{res:r.id,art:f.art.value,ref,datum:f.datum.value,mann:+f.mann.value||1,notiz:f.notiz.value.trim(),auto:false});
     if(f.art.value==='service'){const s=serv(f.ref.value);if(s&&s.status==='offen')s.status='eingeplant';}}
