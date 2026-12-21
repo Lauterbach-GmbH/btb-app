@@ -97,6 +97,11 @@ const M365={cfg:null,app:null,konto:null,drive:null,etag:null,
       return (Array.isArray(j)?j:j.projekte||[]).filter(p=>p&&p.nr).map(p=>({nr:String(p.nr),name:p.name||'',ort:p.ort||''}));}
     catch(e){console.warn('projekte.json',e);return [];}
   },
+  async appAdresse(){   // app-adresse.txt im selben Ordner: nur die Flow-Adresse, sonst nichts
+    try{const r=await this.g(`/drives/${await this.laufwerk()}/root:/${this.pfad('app-adresse.txt')}`);if(!r.ok)return '';
+      const it=await r.json(),t=(await (await fetch(it['@microsoft.graph.downloadUrl'],{cache:'no-store'})).text()).replace(/^\uFEFF/,'').trim();
+      return /^https:\/\/\S+$/.test(t)?t:'';}catch(e){return '';}
+  },
   abmelden(){localStorage.removeItem('plan-m365');if(this.app&&this.konto)this.app.logoutRedirect({account:this.konto});else location.reload();}
 };
 
@@ -135,7 +140,7 @@ const Store={mode:'muster',fehler:'',
 };
 function commit(){render();Store.save();}
 const res=id=>D.ressourcen.find(r=>r.id===id);
-let LISTE=[];   // alle Baustellen aus projekte.json (auch ohne Bauablaufplan)
+let LISTE=[],APP_ADR='';   // APP_ADR: Adresse des Flows aus app-adresse.txt (legt der Claude-PC ab)   // alle Baustellen aus projekte.json (auch ohne Bauablaufplan)
 const proj=nr=>D.projekte.find(p=>p.nr===nr)||LISTE.find(p=>p.nr===nr);
 const wart=id=>D.wartungen.find(w=>w.id===id);
 const serv=id=>D.service.find(s=>s.id===id);
@@ -468,12 +473,13 @@ $('svListe').addEventListener('click',async e=>{const t=e.target;
 
 /* ---------- Trupps ---------- */
 function renderTrupps(){
-  $('rTab').innerHTML=`<tr><th>Name (so sieht ihn der Monteur in der App)</th><th>Art</th><th>Gewerk</th><th>Mann</th><th>Notiz</th><th>Kürzel</th><th></th></tr>`+
+  $('rTab').innerHTML=`<tr><th>Name (so sieht ihn der Monteur in der App)</th><th>Art</th><th>Gewerk</th><th>Mann</th><th>Notiz</th><th>Kürzel</th><th>Handy</th><th></th></tr>`+
     D.ressourcen.map(r=>`<tr data-r="${r.id}"><td><input data-k="name" value="${esc(r.name)}"></td>
       <td><select data-k="typ"><option value="eigen" ${r.typ==='eigen'?'selected':''}>eigener Monteur</option><option value="kolonne" ${r.typ==='kolonne'?'selected':''}>Kolonne / Sub</option></select></td>
       <td><select data-k="gewerk">${[['L','Lüftung'],['HS','Heizung/Sanitär'],['alle','alle']].map(([v,t])=>`<option value="${v}" ${r.gewerk===v?'selected':''}>${t}</option>`).join('')}</select></td>
       <td class="num"><input type="number" min="1" max="40" data-k="mann" value="${r.mann}"></td><td><input data-k="notiz" value="${esc(r.notiz||'')}"></td>
       <td class="muted small">${esc(r.id)}</td>
+      <td>${r.typ==='eigen'?`<button type="button" data-qr="${r.id}" title="QR-Code zum Einrichten der App">📱 einrichten</button>`:''}</td>
       <td><button type="button" data-up="${r.id}" title="nach oben">▲</button> <button type="button" class="danger" data-delr="${r.id}">✕</button></td></tr>`).join('');
   const ge=D.geaendert&&D.geaendert.wann?` · zuletzt ${new Date(D.geaendert.wann).toLocaleString('de-DE',{dateStyle:'short',timeStyle:'short'})}${D.geaendert.wer?' von '+esc(D.geaendert.wer):''}`:'';
   $('datenInfo').innerHTML={m365:`Gespeichert in SharePoint (${esc((M365.cfg.ordner||'Planung')+'/plan.json')}) · Stand ${D.rev||0}${ge} <button type="button" id="abmelden" class="ghost">Abmelden</button>`,
@@ -489,6 +495,24 @@ $('rTab').addEventListener('click',async e=>{const t=e.target;
   if(t.dataset.delr){const r=res(t.dataset.delr);if(await meldung(`„${r.name}“ entfernen? Künftige Einsätze werden mit entfernt.`,[['Abbrechen',false],['Entfernen',true]])){
     D.ressourcen=D.ressourcen.filter(x=>x!==r);D.einsaetze=D.einsaetze.filter(x=>!(x.res===r.id&&x.datum>=HEUTE));commit();}}
 });
+/* QR-Code: Monteur scannt mit der Handy-Kamera → App ist eingerichtet und weiß, wer er ist */
+function appLink(r){return new URL('../',location.href).href+'#setup='+encodeURIComponent(btoa(APP_ADR))+'&wer='+encodeURIComponent(r.id)+'&name='+encodeURIComponent(r.name);}
+function zeigeQr(r){
+  $('qrTitel').textContent='Handy einrichten: '+r.name;const b=$('qrBtns');b.innerHTML='';
+  const knopf=(t,f,cls)=>{const x=document.createElement('button');x.type='button';x.textContent=t;if(cls)x.className=cls;x.onclick=f;b.append(x);};
+  if(!APP_ADR){
+    $('qrInhalt').innerHTML=`<p>Die Adresse für die App fehlt noch.</p><p class="muted">Der Claude-PC legt sie als <b>app-adresse.txt</b> in „${esc(M365.cfg?M365.cfg.ordner:'Planung')}“ ab. Danach die Seite neu laden.</p>`;
+    knopf('Schließen',()=>$('dlgQr').close(),'primary');$('dlgQr').showModal();return;}
+  const link=appLink(r),q=qrcode(0,'L');q.addData(link);q.make();
+  $('qrInhalt').innerHTML=`<div class="qrbild">${q.createSvgTag({cellSize:4,margin:2,scalable:true})}</div>
+    <ol class="small"><li>${esc(r.name)} öffnet am Handy die <b>Kamera</b> und hält sie auf den Code.</li><li>Auf den Link tippen – die App öffnet sich und ist fertig eingerichtet.</li><li>Im Browser-Menü <b>„Zum Startbildschirm hinzufügen“</b>, dann ist sie wie eine normale App da.</li></ol>`;
+  const text=`Hallo ${r.name}, hier ist deine App für die Bau-Tagesberichte. Einmal antippen, dann im Menü „Zum Startbildschirm hinzufügen“:\n${link}`;
+  knopf('Per WhatsApp senden',()=>window.open('https://wa.me/?text='+encodeURIComponent(text),'_blank'));
+  knopf('Link kopieren',async()=>{try{await navigator.clipboard.writeText(link);toast('Link kopiert');}catch(e){toast('Kopieren ging nicht','err');}});
+  knopf('Schließen',()=>$('dlgQr').close(),'primary');
+  $('dlgQr').showModal();
+}
+$('rTab').addEventListener('click',e=>{const t=e.target.closest('[data-qr]');if(t)zeigeQr(res(t.dataset.qr));});
 $('rNeu').onclick=()=>{let id;do{id='r'+Math.random().toString(36).slice(2,6);}while(res(id));D.ressourcen.push({id,name:'Neu',typ:'eigen',gewerk:'alle',mann:1});commit();};
 
 /* ---------- Rahmen ---------- */
@@ -503,7 +527,7 @@ function render(){
 (async()=>{
   D=await Store.load();render();
   // andere Büro-Rechner: alle 30 s neuen Stand holen, wenn gerade nichts offen ist
-  if(Store.mode==='m365'){LISTE=await M365.liste();render();M365.monteure(D);}   // Monteur-Datei täglich frisch halten, auch ohne Änderung
+  if(Store.mode==='m365'){[LISTE,APP_ADR]=await Promise.all([M365.liste(),M365.appAdresse()]);render();M365.monteure(D);}   // Monteur-Datei täglich frisch halten, auch ohne Änderung
   if(Store.mode==='server'||Store.mode==='m365')setInterval(async()=>{
     if(document.hidden||document.querySelector('dialog[open]')||document.activeElement&&document.activeElement.matches('input,select,textarea'))return;
     try{const n=await Store.neuerStand();if(n){D=n;render();}}catch(e){}

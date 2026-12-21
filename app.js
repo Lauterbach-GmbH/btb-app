@@ -17,7 +17,11 @@ const DB={db:null,
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
 /* Einrichtungs-Link: …#setup=<base64 der Ablauf-Adresse> */
-(function(){const m=location.hash.match(/setup=([^&]+)/);if(m){try{ls.set('btb-api',atob(decodeURIComponent(m[1])));}catch(e){}history.replaceState(null,'',location.pathname);}})();
+/* Mit QR-Code aus der Plantafel zusätzlich: &wer=<Trupp-Kürzel>&name=<Name> – dann ist „Ich bin“ schon gewählt */
+(function(){const h=location.hash,g=k=>{const m=h.match(new RegExp('[#&]'+k+'=([^&]+)'));return m?decodeURIComponent(m[1]):'';};const m=g('setup');
+  if(m){try{ls.set('btb-api',atob(m));}catch(e){}
+    const w=g('wer');if(w){if(w!==ls.get('btb-wer','')){ls.set('btb-plan',[]);}ls.set('btb-wer',w);ls.set('btb-wer-name',g('name')||w);}
+    history.replaceState(null,'',location.pathname);}})();
 const API=()=>ls.get('btb-api','')||(window.BTB_CONFIG&&BTB_CONFIG.api)||'';
 
 let settings=Object.assign({mail:'info@lauterbach-im.de',projekte:''},ls.get('btb-settings',{}));
