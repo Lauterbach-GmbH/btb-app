@@ -16,6 +16,13 @@ const DB={db:null,
 };
 const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
+/* Daten vom Büro abholen. Nimmt der Flow kein GET an (Auslöser nur auf POST gestellt → 400/405), dasselbe per POST. */
+async function holen(url){
+  const r=await fetch(url,{cache:'no-store'});
+  if((r.status===400||r.status===405)&&/^https:/.test(url)&&!url.startsWith(location.origin))
+    return fetch(url,{method:'POST',cache:'no-store',headers:{'Content-Type':'text/plain;charset=UTF-8'},body:'{}'});
+  return r;
+}
 /* Einrichtungs-Link: …#setup=<base64 der Ablauf-Adresse> */
 /* Mit QR-Code aus der Plantafel zusätzlich: &wer=<Trupp-Kürzel>&name=<Name> – dann ist „Ich bin“ schon gewählt */
 (function(){const h=location.hash,g=k=>{const m=h.match(new RegExp('[#&]'+k+'=([^&]+)'));return m?decodeURIComponent(m[1]):'';};const m=g('setup');
@@ -111,7 +118,7 @@ async function loadProjekte(){
   const api=API();
   try{
     const url=api?api+(api.includes('?')?'&':'?')+'aktion=projekte':'projekte.json';
-    const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw 0;
+    const res=await holen(url);if(!res.ok)throw 0;
     const data=await leseJson(res);if(!data)throw 0;const list=(Array.isArray(data)?data:data.projekte||[]).map(p=>({nr:String(p.nr||p.Projektnummer||'').trim(),name:String(p.name||p.Projektname||p.Title||'').trim()})).filter(p=>p.nr||p.name);
     if(list.length){projekte=list;ls.set('btb-projekte-cache',list);}
   }catch(e){/* offline: letzte Liste bleibt */}
@@ -343,7 +350,7 @@ const apiUrl=q=>{const a=API();return a?a+(a.includes('?')?'&':'?')+q:'';};
 let planFehler='';
 async function loadMonteure(){
   if(!API())return null;
-  try{const res=await fetch(apiUrl('aktion=monteure'),{cache:'no-store'});if(!res.ok)throw new Error('HTTP '+res.status);
+  try{const res=await holen(apiUrl('aktion=monteure'));if(!res.ok)throw new Error('HTTP '+res.status);
     const d=await leseJson(res);if(!d||!Array.isArray(d.ressourcen))throw new Error('Antwort ohne Plan');ls.set('btb-ressourcen',d.ressourcen);planFehler='';ls.set('btb-plan-stand',new Date().toISOString());return d;}
   catch(e){planFehler=navigator.onLine===false?'offline':(e&&e.message)||'keine Verbindung';return null;}   /* offline: letzter Stand bleibt */
 }
