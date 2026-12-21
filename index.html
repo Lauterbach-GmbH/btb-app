@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Bau-Tagesbericht</title>
+<meta name="theme-color" content="#224679">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="BTB">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top">
+  <div class="top-in">
+    <img src="logo.png" alt="Lauterbach GmbH" class="logo">
+    <div class="ttl">
+      <h1>Bau-Tagesbericht</h1>
+      <span id="draftInfo" class="muted"></span>
+      <span id="outboxInfo" class="outbox" hidden></span>
+    </div>
+    <button type="button" id="btnLang" class="icon-btn lang" aria-label="Sprache / Język">PL</button>
+    <button type="button" id="btnMenu" class="icon-btn" aria-label="Menü">☰</button>
+  </div>
+</header>
+
+<main id="form">
+  <section class="card">
+    <h2>Baustelle</h2>
+    <label for="projektBtn">Baustelle</label>
+    <button type="button" id="projektBtn" class="picker"><span id="projektTxt">Baustelle auswählen …</span><span aria-hidden="true">▾</span></button>
+    <label for="datum">Datum</label>
+    <input id="datum" type="date">
+  </section>
+
+  <section class="card">
+    <h2>Mitarbeiter <span class="sum" id="sumStd"></span></h2>
+    <div id="maListe"></div>
+    <button type="button" class="add" id="addMa">+ Mitarbeiter</button>
+  </section>
+
+  <section class="card">
+    <h2>Sonderarbeiten / Extrastunden</h2>
+    <p class="muted">Gibt es heute Sonderarbeiten auf Extrastunden?</p>
+    <div class="seg" role="radiogroup">
+      <label><input type="radio" name="sonder" id="sonderNein" value="nein" checked><span>Nein</span></label>
+      <label><input type="radio" name="sonder" id="sonderJa" value="ja"><span>Ja</span></label>
+    </div>
+    <div id="sonderBox" hidden>
+      <p class="warn">Der Bericht geht als <b>Sonderarbeit</b> gekennzeichnet ins Büro.</p>
+      <div class="lbl-row"><label for="sonderText">Was, wer hat angeordnet, wie viele Stunden?</label><button type="button" class="mic" data-mic="sonderText" aria-label="Diktieren">🎤 Diktieren</button></div>
+      <textarea id="sonderText" rows="3" placeholder="z. B. 2 Std. Kernbohrungen nachträglich, angeordnet von Bauleiter GU Herr …"></textarea>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Material <span class="sum" id="matCount"></span></h2>
+    <div id="matListe"></div>
+    <div class="row2"><button type="button" class="add" id="addMat">+ Zeile</button><button type="button" class="add mic" data-mic="material">🎤 Material diktieren</button></div>
+    <p class="muted small" id="matHint">Beim Diktieren wird jede Ansage eine Zeile, z. B. „12 Meter Wickelfalzrohr DN 250“.</p>
+  </section>
+
+  <section class="card">
+    <h2>Fragen an Projektleiter / Klärungspunkte / Behinderungen</h2>
+    <div class="lbl-row"><span></span><button type="button" class="mic" data-mic="fragen" aria-label="Diktieren">🎤 Diktieren</button></div>
+    <textarea id="fragen" rows="4" placeholder="Was fehlt, was ist unklar, wer behindert uns?"></textarea>
+  </section>
+
+  <section class="card">
+    <h2>Fotos <span class="sum" id="fotoCount"></span></h2>
+    <div class="row2">
+      <label class="btn-file"><input type="file" id="fotoKamera" accept="image/*" capture="environment">📷 Foto machen</label>
+      <label class="btn-file ghost"><input type="file" id="fotoGalerie" accept="image/*" multiple>Aus Galerie</label>
+    </div>
+    <div id="fotoListe" class="fotos"></div>
+  </section>
+
+  <section class="card">
+    <h2>Unterschriften</h2>
+    <label for="blName">Bauleiter / Obermonteur</label>
+    <input id="blName" placeholder="Name">
+    <div class="sig" data-sig="bl"><canvas></canvas><span class="sig-hint">Hier unterschreiben</span><button type="button" class="sig-clr">Löschen</button></div>
+
+    <label for="kdName">Kunde (optional)</label>
+    <input id="kdName" placeholder="Name Bauleitung Kunde">
+    <div class="sig" data-sig="kd"><canvas></canvas><span class="sig-hint">Unterschrift Kunde</span><button type="button" class="sig-clr">Löschen</button></div>
+  </section>
+
+  <p class="remind">Nicht vergessen: Nachweise sind täglich zu schreiben!</p>
+</main>
+
+<footer class="actions">
+  <button type="button" id="btnPreview" class="ghost">Vorschau</button>
+  <button type="button" id="btnSend" class="primary">Fertig &amp; senden</button>
+</footer>
+
+<!-- Menü -->
+<dialog id="dlgMenu">
+  <h2>Menü</h2>
+  <button type="button" id="mNeu">Neuen Bericht anfangen</button>
+  <button type="button" id="mKopie">Neuer Bericht – Kopie von heute (Team &amp; Baustelle)</button>
+  <button type="button" id="mVerlauf">Gesendete Berichte</button>
+  <button type="button" id="mSettings">Einstellungen</button>
+  <button type="button" class="ghost" data-close>Schließen</button>
+</dialog>
+
+<dialog id="dlgSettings">
+  <h2>Einstellungen</h2>
+  <p class="muted small" id="sApiInfo"></p>
+  <label for="sMail">Büro-Adresse (nur falls automatisches Senden nicht eingerichtet ist)</label>
+  <input id="sMail" type="email" placeholder="info@lauterbach-im.de">
+  <label for="sProjekte">Zusätzliche Baustellen (eine pro Zeile, z. B. „2607 EDEKA Krefeld“)</label>
+  <textarea id="sProjekte" rows="4"></textarea>
+  <div class="row2"><button type="button" class="ghost" data-close>Abbrechen</button><button type="button" class="primary" id="sSave">Speichern</button></div>
+</dialog>
+
+<dialog id="dlgProjekt" class="full">
+  <h2>Baustelle auswählen</h2>
+  <input id="pSuche" type="search" placeholder="Suchen: Nummer, Ort, Kunde …" autocomplete="off">
+  <div id="pListe" class="plist"></div>
+  <label for="pFrei">Nicht in der Liste? Baustelle eintippen:</label>
+  <div class="row2"><input id="pFrei" placeholder="z. B. Kundendienst Bitburg"><button type="button" class="ghost" id="pFreiOk">Übernehmen</button></div>
+  <button type="button" class="ghost" data-close>Abbrechen</button>
+</dialog>
+
+<dialog id="dlgMic">
+  <h2>Sprechen …</h2>
+  <p id="micLive" class="miclive"></p>
+  <button type="button" class="primary" id="micStop">Fertig</button>
+</dialog>
+
+<dialog id="dlgVerlauf">
+  <h2>Gesendete Berichte</h2>
+  <p class="muted">Die letzten 30 Berichte bleiben auf diesem Gerät gespeichert.</p>
+  <div id="verlaufListe"></div>
+  <button type="button" class="ghost" data-close>Schließen</button>
+</dialog>
+
+<dialog id="dlgSend">
+  <h2 id="sendTitle">Bericht ist fertig</h2>
+  <p id="sendFile" class="muted"></p>
+  <p id="sendStatus" class="status" hidden></p>
+  <div id="manualBox">
+  <button type="button" class="primary" id="dShare">Teilen (WhatsApp, Mail …)</button>
+  <a class="btn ghost" id="dDownload">PDF speichern</a>
+  <a class="btn ghost" id="dMail">Mail ans Büro vorbereiten</a>
+  <p class="muted small" id="sendHint"></p>
+  </div>
+  <button type="button" class="ghost" id="dDone">Gesendet – neuen Bericht anfangen</button>
+  <button type="button" class="ghost" data-close>Zurück zum Bericht</button>
+</dialog>
+
+<dialog id="dlgMsg">
+  <p id="msgText"></p>
+  <div class="row2" id="msgBtns"></div>
+</dialog>
+
+<script src="config.js"></script>
+<script src="jspdf.umd.min.js"></script>
+<script src="pdf.js"></script>
+<script src="i18n.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

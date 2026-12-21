@@ -1,0 +1,8 @@
+{
+  "port": 8787,
+  "key": "HIER-LANGEN-ZUFALLSSCHLUESSEL-EINTRAGEN",
+  "eingang": "C:\\Users\\claude\\Lauterbach GmbH\\10. Büro - Dokumente\\BTB-Eingang",
+  "projekte": "projekte.json",
+  "maxMB": 40,
+  "origins": ["https://lauterbach-gmbh.github.io"]
+}
