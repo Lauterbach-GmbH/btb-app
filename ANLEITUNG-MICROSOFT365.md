@@ -18,7 +18,7 @@ Zeitbedarf: etwa 1 Stunde. Reihenfolge einhalten.
 ## 1. Lizenz buchen
 
 1. Microsoft 365 Admin Center → **Marketplace** → „Power Automate Premium“ → 1 Lizenz kaufen
-   (Listenpreis ca. 15 € je Nutzer und Monat – Preis dort prüfen).
+   (Listenpreis ca. 15 € je Nutzer und Monat – Preis dort prüfen). Eine Testversion geht auch; vor ihrem Ende die bezahlte Lizenz demselben Konto zuweisen.
 2. Die Lizenz dem Konto zuweisen, dem der Flow gehören soll.
    Empfehlung: ein Konto, das bleibt (nicht das eines Mitarbeiters, der gehen könnte).
    Später eine zweite Person als **Mitbesitzer** des Flows eintragen.
@@ -27,11 +27,12 @@ Nur der Besitzer des Flows braucht die Lizenz. Die Monteure brauchen keine.
 
 ## 2. Ordner in SharePoint
 
-In der Dokumentbibliothek fürs Büro einen Ordner **`Planung`** anlegen, darin den Unterordner **`BTB-Eingang`**.
+In der Dokumentbibliothek fürs Büro einen Ordner für die Planung anlegen (hier `Planung` genannt; ein nummerierter Name wie `10.6 Planung` geht genauso – dann überall diesen Namen nehmen), darin den Unterordner **`BTB-Eingang`**.
 
 - In `Planung` die Datei **`projekte.json`** ablegen. Sie enthält die Baustellenliste für die App, im gleichen Format wie `empfang/projekte.beispiel.json`.
   Diese Datei pflegt später der Claude-PC.
-- `plan.json` und `monteure.json` legt die Plantafel beim ersten Speichern selbst an.
+- `plan.json` und `monteure.json` legt die Plantafel selbst an (`monteure.json` schon beim ersten Öffnen nach der Anmeldung).
+  Bis dahin meldet der Flow beim Abruf des Plans einen Fehler – die App zeigt dann einfach keinen Plan, das ist harmlos.
 - Die Versionierung der Bibliothek eingeschaltet lassen. Sie ersetzt die tägliche Sicherung.
 
 ## 3. Flow „BTB-App“ bauen
@@ -76,8 +77,8 @@ Power Automate → **Erstellen** → **Sofortiger Cloud-Flow** → Name `BTB-App
 
 1. **SharePoint → Dateiinhalt über Pfad abrufen**
    - Websiteadresse: die Büro-Seite
-   - Dateipfad: zuerst über das Ordnersymbol `Planung/monteure.json` auswählen. Danach im Pfad **nur den Dateinamen** ersetzen durch den Ausdruck
-     `if(equals(triggerOutputs()?['queries']?['aktion'],'projekte'),'projekte.json','monteure.json')`
+   - Dateipfad (Ausdruck), Bibliothek und Ordner so, wie sie im Ordnersymbol angezeigt werden, z. B.:
+     `concat('/Freigegebene Dokumente/Planung/', if(equals(triggerOutputs()?['queries']?['aktion'],'projekte'),'projekte.json','monteure.json'))`
 2. **Antwort**
    - Statuscode `200`
    - Header: `Access-Control-Allow-Origin` = `*` und `Content-Type` = `application/json`
@@ -85,8 +86,12 @@ Power Automate → **Erstellen** → **Sofortiger Cloud-Flow** → Name `BTB-App
 
 **Speichern.** Danach steht im Auslöser die **HTTP-URL**. Kopieren und wie ein Passwort behandeln.
 
-> Wird ein Bericht zweimal gesendet (z. B. nach einem Funkloch), hat er dieselbe Kennung im Dateinamen. Er landet dann nicht doppelt.
-> Beim Test einmal denselben Bericht zweimal senden und prüfen, dass der Flow nicht fehlschlägt.
+> **Doppelte Berichte:** Wird ein Bericht zweimal gesendet (z. B. Antwort ging im Funkloch verloren), hat er dieselbe Kennung im Dateinamen.
+> Beim Test einmal denselben Bericht zweimal senden (Abschnitt 6) und im Ausführungsverlauf nachsehen:
+> - **Läuft der zweite Durchlauf erfolgreich** (Datei wird überschrieben) → nichts zu tun.
+> - **Schlägt „Datei erstellen“ fehl, weil die Datei schon da ist** → eine zweite Aktion **Antwort** neben die erste setzen
+>   (Statuscode `200`, gleiche Header, Text `{"ok":true,"doppelt":true}`) und bei ihr unter **Einstellungen → Ausführen nach**
+>   nur „bei Fehler“ von der PDF-Aktion „Datei erstellen“ anhaken. Sonst schickt die App denselben Bericht immer wieder.
 
 ## 4. Anmeldung für die Plantafel (Entra-App-Registrierung, kostenlos)
 
@@ -110,7 +115,7 @@ Die Seite `https://lauterbach-gmbh.github.io/btb-app/buero/einrichten.html` öff
 - Mandanten-ID, Client-ID
 - SharePoint-Seite in der Form `<firma>.sharepoint.com:/sites/<Seite>`
 - Bibliothek: leer lassen, wenn es die Standardbibliothek ist
-- Ordner: `Planung`
+- Ordner: so wie in Abschnitt 2 angelegt (z. B. `Planung` oder `10.6 Planung`)
 - Flow-Adresse
 
 Die Seite rechnet nur im Browser und speichert nichts. Sie erzeugt zwei Links:

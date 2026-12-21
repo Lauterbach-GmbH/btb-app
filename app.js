@@ -90,6 +90,17 @@ $('addMat').onclick=()=>{r.material.push({menge:'',text:''});renderMat();$('matL
 let saveT;
 function save(){updateInfo();clearTimeout(saveT);saveT=setTimeout(()=>DB.set('draft',r),400);}
 
+// Antwort vom Claude-PC oder vom Flow lesen. Der Flow liefert die Datei je nach Einstellung als JSON,
+// als JSON-Text oder als {"$content":"<Base64>"} – alles wird hier zu einem Objekt.
+async function leseJson(res){
+  let d=await res.text();
+  for(let i=0;i<3;i++){
+    if(typeof d==='string'){const t=d.replace(/^\uFEFF/,'').trim();if(!t)return null;try{d=JSON.parse(t);continue;}catch(e){return null;}}
+    if(d&&typeof d==='object'&&typeof d.$content==='string'){try{d=new TextDecoder().decode(Uint8Array.from(atob(d.$content),c=>c.charCodeAt(0)));continue;}catch(e){return null;}}
+    break;
+  }
+  return d;
+}
 /* ---------- Baustellen-Auswahl ---------- */
 let projekte=ls.get('btb-projekte-cache',[]);   // [{nr,name}]
 async function loadProjekte(){
@@ -97,7 +108,7 @@ async function loadProjekte(){
   try{
     const url=api?api+(api.includes('?')?'&':'?')+'aktion=projekte':'projekte.json';
     const res=await fetch(url,{cache:'no-store'});if(!res.ok)throw 0;
-    const data=await res.json();const list=(Array.isArray(data)?data:data.projekte||[]).map(p=>({nr:String(p.nr||p.Projektnummer||'').trim(),name:String(p.name||p.Projektname||p.Title||'').trim()})).filter(p=>p.nr||p.name);
+    const data=await leseJson(res);if(!data)throw 0;const list=(Array.isArray(data)?data:data.projekte||[]).map(p=>({nr:String(p.nr||p.Projektnummer||'').trim(),name:String(p.name||p.Projektname||p.Title||'').trim()})).filter(p=>p.nr||p.name);
     if(list.length){projekte=list;ls.set('btb-projekte-cache',list);}
   }catch(e){/* offline: letzte Liste bleibt */}
 }
@@ -328,7 +339,7 @@ const apiUrl=q=>{const a=API();return a?a+(a.includes('?')?'&':'?')+q:'';};
 async function loadMonteure(){
   if(!API())return null;
   try{const res=await fetch(apiUrl('aktion=monteure'),{cache:'no-store'});if(!res.ok)throw 0;
-    const d=await res.json();if(!d||!Array.isArray(d.ressourcen))throw 0;ls.set('btb-ressourcen',d.ressourcen);return d;}
+    const d=await leseJson(res);if(!d||!Array.isArray(d.ressourcen))throw 0;ls.set('btb-ressourcen',d.ressourcen);return d;}
   catch(e){return null;}   /* offline: letzter Stand bleibt */
 }
 const tagPlus=n=>{const d=new Date();d.setDate(d.getDate()+n);return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};
