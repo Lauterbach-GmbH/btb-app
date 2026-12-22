@@ -169,7 +169,7 @@ function pdsAbgleich(j){
     const f=mon(x.faellig),iv=[3,4,6,12,24].includes(+x.intervall)?+x.intervall:12;
     let w=D.wartungen.find(v=>v.pds===key);
     if(!w){D.wartungen.push({id:uid(),pds:key,kunde:x.kunde||'',objekt:x.objekt||'',ort:x.ort||'',adresse:x.adresse||'',faellig:f,intervall:iv,
-      status:f?'offen':'neu',bemerkung:x.bemerkung||'',letzte:x.letzte||''});neu++;continue;}
+      status:(x.status&&ST[x.status])?x.status:(f?'offen':'neu'),bemerkung:x.bemerkung||'',letzte:x.letzte||''});neu++;continue;}
     const vorher=JSON.stringify(w);
     for(const k of ['kunde','objekt','ort','adresse'])if(x[k])w[k]=x[k];
     if(x.intervall)w.intervall=iv;if(x.letzte&&(!w.letzte||x.letzte>w.letzte))w.letzte=x.letzte;
