@@ -158,8 +158,8 @@ function pdsAbgleich(j){
   if(!j||!j.stand||(D.pdsStand&&D.pdsStand>=j.stand))return null;
   const mon=v=>{const m=String(v||'').match(/^(\d{4})-(\d{2})/);return m?`${m[1]}-${m[2]}`:'';};
   const da=new Set();let neu=0,akt=0;
-  // Schlüssel: echte PDS-Nummer, sonst (leer oder nur laufende Nr. „W001“) aus Kunde|Objekt|Ort|Leistung; gleiche Zeilen nach Fälligkeit durchnummeriert
-  const norm=v=>String(v||'').toLowerCase().replace(/;\s*(termin überfällig|kunde in pds)[^;]*/g,'').replace(/[^a-z0-9äöüß]+/g,' ').trim();
+  // Schlüssel: echte PDS-Nummer, sonst (leer oder nur laufende Nr. „W001“) aus Kunde|Objekt|Ort|Leistung (Bemerkung bis zum ersten „;“); gleiche Zeilen nach Fälligkeit durchnummeriert
+  const norm=v=>String(v||'').split(';')[0].toLowerCase().replace(/[^a-z0-9äöüß]+/g,' ').trim();   // Leistung = Text vor dem ersten „;“ (danach nur Hinweise)
   const zaehl={};
   const liste=[...j.wartungen].sort((a,b)=>String(a.faellig||'').localeCompare(String(b.faellig||'')));
   for(const x of liste){
