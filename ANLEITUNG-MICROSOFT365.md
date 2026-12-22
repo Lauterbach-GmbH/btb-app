@@ -140,17 +140,28 @@ Für Monteure außer Haus gibt es daneben „Per WhatsApp senden“. Die Datei l
 
 ## 6a. Wartungen aus PDS
 
-Der Claude-PC legt die Wartungen aus PDS als `wartungen-pds.json` in den Planungsordner:
+Alle zwei Monate (1. Feb/Apr/Jun/Aug/Okt/Dez, 7:30) schickt der Claude-PC Heiko die Erinnerung
+„Wartungen aus PDS auslesen“. Heiko öffnet am Claude-PC eine Sitzung (Ordner `C:\Claude`) und schreibt
+**„Wartungen aus PDS jetzt auslesen“** (Ablauf: `C:\Claude\Ablaeufe\wartungen-pds.md`). Der Claude-PC liest PDS
+(nur lesen) und überschreibt `wartungen-pds.json` im Planungsordner. Ganz automatisch geht es nicht: geplante
+Aufgaben haben keine Bildschirmsteuerung. Das Schreibrecht gilt nur für diese eine Datei und nur in Sitzungen am PC.
 
 ```json
-{"stand":"2026-12-21T20:00:00Z","quelle":"PDS","wartungen":[
-  {"pds":"<eindeutige Nr. aus PDS>","kunde":"…","objekt":"Anlage","ort":"Ort","adresse":"Straße, PLZ Ort",
-   "faellig":"2027-03","intervall":12,"letzte":"2026-03-14","bemerkung":"…"}]}
+{"stand":"2026-12-22T12:35:00+01:00","quelle":"PDS","wartungen":[
+  {"pds":"W001","kunde":"…","objekt":"Anlage","ort":"Ort","adresse":"Straße, PLZ Ort",
+   "faellig":"2027-03","intervall":12,"letzte":null,"bemerkung":"Leistung; Hinweise","status":"unklar"}]}
 ```
+
+- `pds`: Die PDS-Liste hat keine feste Nummer; „W001…“ ist nur eine laufende Nummer. Die Plantafel erkennt eine
+  Wartung deshalb an **Kunde + Objekt + Ort + Leistung** (Bemerkung bis zum ersten „;“). Diese Texte genau aus PDS übernehmen,
+  eigene Hinweise nur hinter „;“. Gleiche Zeilen am selben Objekt werden nach Fälligkeit durchgezählt.
+- `status` (optional, nur für neue Wartungen): z. B. `unklar` für Fälligkeit vor dem 1.1. des Vorjahres
+  oder Kunden, die in PDS als „NICHT verwenden!“ markiert sind.
 
 Beim nächsten Öffnen gleicht die Plantafel ab: neue Wartungen kommen dazu, Kunde/Anlage/Ort/Intervall werden aktualisiert,
 die Fälligkeit nur nach vorne. Status und Bemerkung aus der Plantafel bleiben. Gelöscht wird nichts; was in PDS fehlt,
 bekommt den Hinweis „nicht mehr in PDS“. Abgeglichen wird jede Datei nur einmal (`stand` muss neuer sein).
+Erster Stand: 22.12.2026, 142 Wartungen (alle jährlich), 13 davon „unklar“.
 
 ## 7. Was der Claude-PC dann noch tut (Auftrag per Mail)
 
