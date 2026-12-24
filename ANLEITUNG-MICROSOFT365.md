@@ -167,9 +167,21 @@ Erster Stand: 22.12.2026, 142 Wartungen (alle jährlich), 13 davon „unklar“.
 
 - `Planung/BTB-Eingang` ist per OneDrive synchronisiert. Neue Berichte in die Projektordner einsortieren, wie bisher.
   Die PDF steht im Feld `datei` der JSON-Datei.
-- `Planung/projekte.json` aktuell halten (laufende Projekte).
-- Wartungen aus PDS liefern (eigene Datei, die die Plantafel übernimmt – folgt).
-- Entwürfe der Bauablaufpläne aus den Kundenterminplänen erstellen.
+- Wartungen aus PDS liefern (`wartungen-pds.json`, siehe 6a).
+
+## 7a. Geplante Cloud-Aufgabe „Plantafel – Mails, Teams und Berichte nachtragen“ (seit 24.12.2026)
+
+Läuft werktags morgens und mittags in der Cloud (claude.ai, Connector Microsoft 365), der PC muss nicht an sein.
+
+- Service-Fälle aus Kundenmails → `plan.json` › Service (Notfall = Prio 1), dazu ein Antwort-Entwurf in Outlook (wird nicht gesendet).
+- Terminpläne aus Mails und Projekt-Teams → Bauablaufplan als **Entwurf** in `plan.json` › Projekte.
+  Bestätigte Phasen (ohne Entwurf-Haken) werden nie geändert.
+- Neue Baustellen → `projekte.json`.
+- Bautagesberichte aus `BTB-Eingang` nur auswerten (Soll/Ist), nichts eintragen.
+- Merkdatei `ueberwachung-stand.json` im Planungsordner. Tagesbericht mittags per Mail, Notfälle sofort.
+- Verwalten (Zeiten, Connector, Läufe ansehen): claude.ai › Code › Routinen.
+
+Hinweis Plantafel: Ein neuer Browser zeigt nur Musterdaten, bis er einmal mit dem Einrichtungslink (`…/buero/#m365=…`, Abschnitt 5) geöffnet wurde.
 
 Der Weg über den Claude-PC (`empfang/server.js`) funktioniert weiter. Er versteht dieselben Anfragen.
 Man kann also jederzeit zurück- oder umschalten, nur der Monteur-Link ändert sich.
